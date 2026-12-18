@@ -109,3 +109,10 @@ test("saved progress is initialized before the menu first reads it", () => {
 test("victory confetti actually falls", () => {
   assert.match(js, /game\.won && game\.confetti[\s\S]*?c\.y \+= c\.vy \* dt/);
 });
+
+test("settings is a popup modal with close X; Raz throws consoles", () => {
+  assert.ok(html.includes('id="settingsModal"'));
+  assert.ok(html.includes('id="settingsClose"'));
+  assert.match(js, /CONSOLES/);
+  assert.ok(js.includes("🎮") && js.includes("💻"));
+});

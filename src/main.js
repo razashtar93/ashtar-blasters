@@ -17,6 +17,7 @@ let game = null;
 const keys = new Set();
 const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false, dash: false, aimX: 1, aimY: 0, aiming: false };
 
+const CONSOLES = ["💻", "🎮", "🕹️", "🖥️", "⌨️", "🎧", "📱"];
 // ---------- saved progress & best scores (localStorage) ----------
 const save = {
   best: Number(localStorage.getItem("ab-best") || 0),
@@ -117,10 +118,15 @@ function refreshSettings() {
   document.getElementById("setVibrate").textContent = settings.vibrate ? "📳 רטט: פועל" : "📳 רטט: כבוי";
 }
 document.getElementById("settingsBtn").onclick = () => {
-  const panel = document.getElementById("settings");
-  panel.style.display = panel.style.display === "none" ? "block" : "none";
+  document.getElementById("settingsModal").style.display = "grid";
   refreshSettings();
 };
+document.getElementById("settingsClose").onclick = () => {
+  document.getElementById("settingsModal").style.display = "none";
+};
+document.getElementById("settingsModal").addEventListener("click", e => {
+  if (e.target.id === "settingsModal") e.target.style.display = "none";
+});
 document.getElementById("setSound").onclick = () => { settings.sound = !settings.sound; saveSetting("sound", settings.sound); refreshSettings(); if (settings.sound) sfx("pickup"); };
 document.getElementById("setMusic").onclick = () => { settings.music = !settings.music; saveSetting("music", settings.music); refreshSettings(); if (!settings.music) stopMusic(); };
 document.getElementById("setVibrate").onclick = () => { settings.vibrate = !settings.vibrate; saveSetting("vibrate", settings.vibrate); refreshSettings(); };
@@ -439,7 +445,7 @@ function update(dt) {
         if (reversed) game.reverseUntil = game.t + 4;
         game.pickupMsg = { text: reversed ? "😂 רז שינה את החוקים! הכיוונים הפוכים!" : "😂 רז ניסה לשנות את החוקים!", until: game.t + 1.6 };
         for (let i = 0; i < 3; i++)
-          game.enemies.push({ kind: "toy", x: boss.x - 50, y: boss.y - 130, hp: 1, speed: 200 + i * 70, wobble: 0, vy: -260 - i * 60 });
+          game.enemies.push({ kind: "toy", emoji: CONSOLES[(game.t * 7 + i) % CONSOLES.length | 0], x: boss.x - 50, y: boss.y - 130, hp: 1, speed: 200 + i * 70, wobble: 0, vy: -260 - i * 60 });
       }
     }
     if (game.level.id === "ohad" && boss.throwCd <= 0) {
@@ -448,7 +454,7 @@ function update(dt) {
       game.projectiles.push({ kind: "note", x: game.x + (Math.random() - 0.5) * 300, y: 40, vx: -30, vy: 0, warnUntil: game.t + 0.55 });
     } else if (game.level.id !== "ohad" && boss.throwCd <= 0) {
       boss.throwCd = 1.9;
-      game.enemies.push({ kind: "toy", x: boss.x - 50, y: boss.y - 120, hp: 1, speed: 260, wobble: 0, vy: -160 });
+      game.enemies.push({ kind: "toy", emoji: CONSOLES[Math.floor(Math.random() * CONSOLES.length)], x: boss.x - 50, y: boss.y - 120, hp: 1, speed: 260, wobble: 0, vy: -160 });
     }
     if (boss.summonCd <= 0 && boss.hp < boss.maxHp * 0.6) {
       boss.summonCd = 6;
@@ -577,7 +583,7 @@ function draw() {
   for (const e of game.enemies) {
     const ex = e.x - camX;
     if (ex < -90 || ex > W + 90) continue;
-    if (e.kind === "toy") { ctx.font = "38px serif"; ctx.textAlign = "center"; ctx.fillText("🧸", ex, e.y); continue; }
+    if (e.kind === "toy") { ctx.save(); ctx.translate(ex, e.y); ctx.rotate(game.t * 4 + e.wobble); ctx.font = "40px serif"; ctx.textAlign = "center"; ctx.fillText(e.emoji || "🎮", 0, 14); ctx.restore(); continue; }
     const img = sprites[e.kind];
     const size = e.kind === "smurf-biker" ? 92 : 76;
     if (img.complete && img.naturalWidth) ctx.drawImage(img, ex - size / 2, e.y - size, size, size);
