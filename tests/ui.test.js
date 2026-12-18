@@ -84,3 +84,8 @@ test("sound effects and mute button exist", () => {
   for (const kind of ["shoot", "hit", "pickup", "hurt", "jump", "dash", "win"])
     assert.ok(js.includes(`sfx("${kind}")`), kind);
 });
+
+test("Sansa button is hidden on the menu, shown in game", () => {
+  assert.match(html, /id="sansaBtn" style="display:none"/);
+  assert.match(js, /sansaBtn"\)\.style\.display = "block"/);
+});

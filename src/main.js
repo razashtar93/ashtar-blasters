@@ -64,7 +64,13 @@ function buildMenu() {
   }
 }
 buildMenu();
-document.getElementById("play").onclick = () => { menu.style.display = "none"; if (selCampaign) selLevel = LEVELS[0]; startGame(); };
+document.getElementById("play").onclick = () => {
+  menu.style.display = "none";
+  document.getElementById("sansaBtn").style.display = "block";
+  document.getElementById("sansaMeter").style.display = "block";
+  if (selCampaign) selLevel = LEVELS[0];
+  startGame();
+};
 document.getElementById("fsBtn").onclick = async () => {
   // iPhone Safari has no element fullscreen, so use a CSS fullscreen
   // that fills the viewport, and try the real API where it exists.
@@ -609,7 +615,12 @@ function draw() {
 document.addEventListener("contextmenu", e => { if (e.target.closest("#stage")) e.preventDefault(); });
 document.addEventListener("selectstart", e => { if (e.target.closest("#stage")) e.preventDefault(); });
 canvas.addEventListener("pointerdown", () => {
-  if (game && (game.over || game.won)) { game = null; menu.style.display = "block"; buildMenu(); }
+  if (game && (game.over || game.won)) {
+    game = null; menu.style.display = "block";
+    document.getElementById("sansaBtn").style.display = "none";
+    document.getElementById("sansaMeter").style.display = "none";
+    buildMenu();
+  }
 });
 window.addEventListener("keydown", e => { keys.add(e.key); if (e.key === " ") e.preventDefault(); });
 window.addEventListener("keyup", e => keys.delete(e.key));
