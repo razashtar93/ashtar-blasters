@@ -120,7 +120,7 @@ function spawnEnemy(kind) {
 
 function spawnBoss() {
   game.bossSpawned = true;
-  game.boss = { x: WORLD.width - 260, y: GROUND, hp: game.level.bossHp, maxHp: game.level.bossHp, t: 0, throwCd: 1.6, summonCd: 5 };
+  game.boss = { x: WORLD.width - 260, y: GROUND, hp: game.level.bossHp, maxHp: game.level.bossHp, t: 0, throwCd: 1.6, summonCd: 5, attackCd: 2.2, charge: 0, chargeDir: -1 }; game.projectiles = [];
 }
 
 function burst(x, y, color = "#facc15") {
@@ -142,8 +142,9 @@ function update(dt) {
   if (!game || game.over || game.won) return;
   game.t += dt;
   const hero = game.hero;
-  const left = keys.has("ArrowLeft") || touch.left;
-  const right = keys.has("ArrowRight") || touch.right;
+  let left = keys.has("ArrowLeft") || touch.left;
+  let right = keys.has("ArrowRight") || touch.right;
+  if (game.t < (game.reverseUntil || 0)) [left, right] = [right, left];
   game.crouch = (keys.has("ArrowDown") || touch.down) && game.vy === 0;
   if (left && !game.crouch) { game.x -= hero.speed * dt; game.face = -1; }
   if (right && !game.crouch) { game.x += hero.speed * dt; game.face = 1; }
@@ -238,19 +239,56 @@ function update(dt) {
   if (game.boss) {
     const boss = game.boss;
     boss.t += dt;
-    boss.x = WORLD.width - 260 + Math.sin(boss.t * 0.9) * 70;
-    boss.y = GROUND - Math.abs(Math.sin(boss.t * 2.2)) * 30;
-    boss.throwCd -= dt; boss.summonCd -= dt;
-    if (boss.throwCd <= 0) {
-      boss.throwCd = 1.7;
+    boss.throwCd -= dt; boss.summonCd -= dt; boss.attackCd -= dt;
+    const homeX = WORLD.width - 260;
+    if (boss.charge > 0) {
+      // Eitan charges across the arena on the motorcycle.
+      boss.charge -= dt;
+      boss.x += boss.chargeDir * 620 * dt;
+      if (boss.x < WORLD.bossArenaX + 90) boss.chargeDir = 1;
+      if (boss.x > homeX + 60) { boss.charge = 0; boss.x = homeX; }
+      boss.y = GROUND;
+    } else {
+      boss.x = homeX + Math.sin(boss.t * 0.9) * 70;
+      boss.y = GROUND - Math.abs(Math.sin(boss.t * 2.2)) * 30;
+    }
+    if (boss.attackCd <= 0) {
+      boss.attackCd = 2.6;
+      if (game.level.id === "ohad") {
+        // Power chord: a sound wave rolling on the ground, jump over it.
+        game.projectiles.push({ kind: "wave", x: boss.x - 60, y: GROUND - 26, vx: -300, vy: 0 });
+        game.pickupMsg = { text: "🎸 אקורד חזק! קפצו!", until: game.t + 1.2 };
+      } else if (game.level.id === "eitan") {
+        boss.charge = 2.4; boss.chargeDir = -1;
+        game.pickupMsg = { text: "🏍️ איתן דוהר! קפצו מעליו!", until: game.t + 1.2 };
+      } else {
+        // Raz changes the rules: controls reverse for a few seconds.
+        if (game.diff !== DIFFICULTIES.small) game.reverseUntil = game.t + 4;
+        game.pickupMsg = { text: "😂 רז שינה את החוקים! הכיוונים הפוכים!", until: game.t + 1.6 };
+        for (let i = 0; i < 3; i++)
+          game.enemies.push({ kind: "toy", x: boss.x - 50, y: boss.y - 130, hp: 1, speed: 200 + i * 70, wobble: 0, vy: -260 - i * 60 });
+      }
+    }
+    if (game.level.id === "ohad" && boss.throwCd <= 0) {
+      // Solo: music notes fall from above.
+      boss.throwCd = 1.5;
+      game.projectiles.push({ kind: "note", x: game.x + (Math.random() - 0.5) * 260, y: 40, vx: -40, vy: 240 });
+    } else if (game.level.id !== "ohad" && boss.throwCd <= 0) {
+      boss.throwCd = 1.9;
       game.enemies.push({ kind: "toy", x: boss.x - 50, y: boss.y - 120, hp: 1, speed: 260, wobble: 0, vy: -160 });
     }
     if (boss.summonCd <= 0 && boss.hp < boss.maxHp * 0.6) {
       boss.summonCd = 6;
       spawnEnemy(game.level.summon[Math.floor(Math.random() * game.level.summon.length)]);
     }
-    if (Math.abs(boss.x - game.x) < 80 && Math.abs(boss.y - game.y) < 110) hurtPlayer();
+    if (Math.abs(boss.x - game.x) < 76 && Math.abs(boss.y - game.y) < 104) hurtPlayer();
   }
+  for (const pr of game.projectiles || []) {
+    pr.x += pr.vx * dt; pr.y += pr.vy * dt;
+    if (Math.abs(pr.x - game.x) < 42 && Math.abs(pr.y - (game.y - 40)) < 52) { pr.dead = true; hurtPlayer(); }
+    if (pr.y > GROUND + 10 || pr.x < game.camX - 80) pr.dead = true;
+  }
+  if (game.projectiles) game.projectiles = game.projectiles.filter(pr => !pr.dead);
 
   for (const b of game.bubbles) { b.x += b.vx * dt; b.y += b.vy * dt; }
   for (const b of game.bubbles) {
@@ -304,6 +342,17 @@ function draw() {
   for (let i = 0; i < 8; i++) {
     const bx = ((i * 340 - camX * 0.6) % (W + 340) + W + 340) % (W + 340) - 170;
     ctx.fillRect(bx, 300, 150, 176);
+  }
+  // Themed props per level, scrolling slower than the world.
+  const props = level.id === "ohad" ? ["🎸", "🔊", "🎤", "💿", "🎧"]
+    : level.id === "eitan" ? ["🏠", "🚦", "🌳", "🛑", "🚗"]
+    : ["🧸", "🎈", "🎲", "🪀", "🎁"];
+  ctx.font = "64px serif"; ctx.textAlign = "center";
+  for (let i = 0; i < 7; i++) {
+    const bx = ((i * 430 - camX * 0.45) % (W + 430) + W + 430) % (W + 430) - 120;
+    ctx.globalAlpha = 0.85;
+    ctx.fillText(props[i % props.length], bx, 428);
+    ctx.globalAlpha = 1;
   }
   ctx.fillStyle = level.ground; ctx.fillRect(0, GROUND + 6, W, H - GROUND);
   ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "bold 20px system-ui"; ctx.textAlign = "center";
@@ -375,6 +424,11 @@ function draw() {
     ctx.beginPath(); ctx.arc(px, game.y - 46, 46, 0, Math.PI * 2); ctx.stroke();
   }
 
+  for (const pr of game.projectiles || []) {
+    ctx.font = pr.kind === "wave" ? "52px serif" : "40px serif";
+    ctx.textAlign = "center";
+    ctx.fillText(pr.kind === "wave" ? "🌊" : "🎵", pr.x - camX, pr.y);
+  }
   for (const b of game.bubbles) {
     ctx.fillStyle = "rgba(125,211,252,.45)"; ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(b.x - camX, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

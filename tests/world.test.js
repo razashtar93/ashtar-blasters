@@ -55,3 +55,12 @@ test("pickups are placed along the level with known kinds", async () => {
   assert.match(js, /powerUntil/);
   assert.match(js, /pk\.taken = true/);
 });
+
+test("each boss has a unique attack and themed props", () => {
+  assert.match(js, /kind: "wave"/); // Ohad power chord
+  assert.match(js, /kind: "note"/); // Ohad falling notes
+  assert.match(js, /boss\.charge/); // Eitan motorcycle charge
+  assert.match(js, /reverseUntil/); // Raz changes the rules
+  assert.match(js, /props = level\.id === "ohad"/);
+  assert.match(js, /level\.id === "eitan"/);
+});
