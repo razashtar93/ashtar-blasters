@@ -57,3 +57,16 @@ test("menu defaults to full campaign, specific level is single-level", () => {
   assert.match(js, /משחק מלא/);
   assert.match(js, /selCampaign && idx < LEVELS\.length - 1/);
 });
+
+test("dash button exists for dodging boss attacks", () => {
+  assert.ok(html.includes('id="btnDash"'));
+  assert.match(js, /dashUntil/);
+  assert.match(js, /warnUntil/); // falling notes are telegraphed
+});
+
+test("version label in menu matches the script cache-bust version", () => {
+  const label = html.match(/גרסה (\d+)/);
+  const script = html.match(/main\.js\?v=(\d+)/);
+  assert.ok(label && script);
+  assert.equal(label[1], script[1]);
+});
