@@ -15,7 +15,7 @@ for (const name of ["bear", "smurf-biker", "space-ranger", "lion"]) {
 let selHero = HEROES[0], selLevel = LEVELS[0], selDiff = "medium";
 let game = null;
 const keys = new Set();
-const touch = { left: false, right: false, jump: false, fire: false };
+const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false };
 
 // ---------- menu ----------
 function buildMenu() {
@@ -51,6 +51,12 @@ function buildMenu() {
 }
 buildMenu();
 document.getElementById("play").onclick = () => { menu.style.display = "none"; startGame(); };
+document.getElementById("fsBtn").onclick = async () => {
+  try {
+    await document.getElementById("stage").requestFullscreen();
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
+  } catch { /* fullscreen not available, game still works */ }
+};
 
 // ---------- audio: tiny original chiptune loop ----------
 let audioCtx = null, musicTimer = null, noteIdx = 0;
@@ -123,15 +129,16 @@ function update(dt) {
   const hero = game.hero;
   const left = keys.has("ArrowLeft") || touch.left;
   const right = keys.has("ArrowRight") || touch.right;
-  if (left) { game.x -= hero.speed * dt; game.face = -1; }
-  if (right) { game.x += hero.speed * dt; game.face = 1; }
+  game.crouch = (keys.has("ArrowDown") || touch.down) && game.y >= GROUND;
+  if (left && !game.crouch) { game.x -= hero.speed * dt; game.face = -1; }
+  if (right && !game.crouch) { game.x += hero.speed * dt; game.face = 1; }
   game.x = Math.max(40, Math.min(W - 40, game.x));
 
-  if ((keys.has("ArrowUp") || touch.jump) && !game.jumpHeld) {
+  if ((touch.jump || (keys.has("ArrowUp") && !keys.has(" "))) && !game.jumpHeld) {
     const maxJumps = hero.doubleJump ? 2 : 1;
     if (game.jumps < maxJumps) { game.vy = -hero.jump; game.jumps++; }
   }
-  game.jumpHeld = keys.has("ArrowUp") || touch.jump;
+  game.jumpHeld = touch.jump || (keys.has("ArrowUp") && !keys.has(" "));
   game.vy += 1500 * dt;
   game.y += game.vy * dt;
   if (game.y >= GROUND) { game.y = GROUND; game.vy = 0; game.jumps = 0; }
@@ -139,10 +146,11 @@ function update(dt) {
   game.fireCd -= dt; game.hurtCd -= dt;
   if ((keys.has(" ") || touch.fire) && game.fireCd <= 0) {
     game.fireCd = hero.fireRate;
+    const aim = (keys.has("ArrowUp") || touch.up) ? -0.55 : (keys.has("ArrowDown") || touch.down) && game.y < GROUND ? 0.55 : 0;
     const angles = hero.spread === 3 ? [-0.18, 0, 0.18] : [0];
     for (const a of angles) game.bubbles.push({
-      x: game.x + game.face * 34, y: game.y - 58,
-      vx: game.face * 560 * Math.cos(a), vy: 560 * Math.sin(a), r: hero.bubble,
+      x: game.x + game.face * 34, y: game.y - (game.crouch ? 34 : 58),
+      vx: game.face * 560 * Math.cos(a + aim), vy: 560 * Math.sin(a + aim), r: hero.bubble,
     });
   }
 
@@ -168,7 +176,7 @@ function update(dt) {
   for (const e of game.enemies) {
     e.x -= e.speed * dt;
     if (e.kind === "bear") e.y = GROUND - Math.abs(Math.sin(game.t * 5 + e.wobble)) * 46;
-    if (Math.abs(e.x - game.x) < 52 && Math.abs(e.y - game.y) < 76) { e.hp = 0; hurtPlayer(); }
+    if (Math.abs(e.x - game.x) < 52 && Math.abs(e.y - game.y) < (game.crouch ? 44 : 76)) { e.hp = 0; hurtPlayer(); }
     if (e.x < -70) { e.hp = 0; if (!hero.noLose && game.diff !== DIFFICULTIES.small) hurtPlayer(); }
   }
 
@@ -261,7 +269,7 @@ function draw() {
   }
 
   if (game.hurtCd <= 0 || Math.floor(game.t * 12) % 2 === 0)
-    drawTemplate(game.x, game.y, game.hero.color, game.hero.name, 1, "🦸");
+    drawTemplate(game.x, game.y, game.hero.color, game.hero.name, game.crouch ? 0.68 : 1, "🦸");
   if (game.shield) {
     ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(game.x, game.y - 62, 58, 0, Math.PI * 2); ctx.stroke();
@@ -298,7 +306,7 @@ canvas.addEventListener("pointerdown", () => {
 });
 window.addEventListener("keydown", e => { keys.add(e.key); if (e.key === " ") e.preventDefault(); });
 window.addEventListener("keyup", e => keys.delete(e.key));
-for (const [id, key] of [["btnLeft", "left"], ["btnRight", "right"], ["btnJump", "jump"], ["btnFire", "fire"]]) {
+for (const [id, key] of [["btnLeft", "left"], ["btnRight", "right"], ["btnJump", "jump"], ["btnFire", "fire"], ["btnUp", "up"], ["btnDown", "down"]]) {
   const el = document.getElementById(id);
   el.addEventListener("pointerdown", e => { e.preventDefault(); touch[key] = true; });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, () => touch[key] = false);

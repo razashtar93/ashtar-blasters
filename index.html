@@ -6,27 +6,48 @@
 <title>אשתר בלסטרס: בועות של פלדה 🫧</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin:0; min-height:100dvh; background:#120826; color:#fff; font-family:system-ui,sans-serif; display:grid; place-items:center; padding:8px; }
-  #wrap { width:min(98vw, 960px); }
-  h1 { text-align:center; margin:4px 0; font-size:clamp(22px,4vw,38px); }
-  #sub { text-align:center; opacity:.85; margin:0 0 8px; }
+  body { margin:0; min-height:100dvh; background:#120826; color:#fff; font-family:system-ui,sans-serif; display:grid; place-items:center; padding:6px; }
+  #wrap { width:min(99vw, 1100px); }
+  h1 { text-align:center; margin:2px 0; font-size:clamp(20px,3.4vw,34px); }
+  #sub { text-align:center; opacity:.85; margin:0 0 6px; font-size:14px; }
   #stage { position:relative; }
+  #stage:fullscreen { background:#120826; display:grid; place-items:center; }
+  #stage:fullscreen canvas { width:100vw; height:100dvh; object-fit:contain; border-radius:0; }
   canvas { width:100%; aspect-ratio:16/9; display:block; border-radius:16px; background:#1e1b4b; touch-action:none; box-shadow:0 18px 50px rgba(0,0,0,.5); }
-  #menu { position:absolute; inset:0; background:rgba(10,6,35,.88); border-radius:16px; padding:14px; overflow:auto; }
-  #menu h2 { margin:6px 0; font-size:18px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; }
-  button.card { border:3px solid transparent; border-radius:14px; padding:10px 6px; color:#111; font:inherit; cursor:pointer; font-weight:700; }
-  button.card small { display:block; font-weight:400; margin-top:2px; }
+  #menu { position:absolute; inset:0; background:rgba(10,6,35,.9); border-radius:16px; padding:10px 14px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  #menu h2 { margin:6px 0 4px; font-size:17px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:7px; }
+  button.card { border:3px solid transparent; border-radius:14px; padding:8px 5px; color:#fff; font:inherit; cursor:pointer; font-weight:700; }
+  button.card small { display:block; font-weight:400; margin-top:2px; font-size:12px; }
   button.card.sel { border-color:#fff; outline:3px solid #facc15; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0; }
-  .pill { border:2px solid #fff3; background:#ffffff22; color:#fff; border-radius:999px; padding:8px 16px; font:inherit; cursor:pointer; font-weight:700; }
+  .row { display:flex; gap:7px; flex-wrap:wrap; margin:4px 0; }
+  .pill { border:2px solid #fff3; background:#ffffff22; color:#fff; border-radius:999px; padding:7px 14px; font:inherit; cursor:pointer; font-weight:700; }
   .pill.sel { background:#facc15; color:#111; }
-  #play { display:block; margin:14px auto 4px; background:#22c55e; color:#052e16; border:0; border-radius:999px; padding:14px 54px; font-size:24px; font-weight:900; cursor:pointer; }
-  #controls { display:flex; justify-content:space-between; margin-top:8px; user-select:none; }
-  .ctl { display:flex; gap:8px; }
-  .ctl button { width:64px; height:64px; border-radius:50%; border:0; font-size:26px; background:#ffffff2a; color:#fff; touch-action:none; }
-  .ctl button:active { background:#facc15; color:#111; }
-  #hint { text-align:center; opacity:.8; margin:6px 0 0; font-size:14px; }
+  #playBar { position:sticky; bottom:0; display:flex; gap:10px; justify-content:center; padding:10px 0 2px; background:linear-gradient(transparent, rgba(10,6,35,.96) 35%); }
+  #play { background:#22c55e; color:#052e16; border:0; border-radius:999px; padding:13px 50px; font-size:23px; font-weight:900; cursor:pointer; }
+  #fsBtn { background:#ffffff2a; color:#fff; border:2px solid #fff5; border-radius:999px; padding:13px 22px; font-size:17px; font-weight:800; cursor:pointer; }
+  /* semi-transparent bubble controls overlaid on the game */
+  #controls { position:absolute; inset:auto 0 0 0; display:flex; justify-content:space-between; align-items:flex-end; padding:10px; user-select:none; pointer-events:none; }
+  .ctl { display:flex; gap:9px; align-items:flex-end; }
+  .ctl .col { display:flex; flex-direction:column; gap:9px; }
+  .ctl button { pointer-events:auto; width:62px; height:62px; border-radius:50%; border:2px solid rgba(255,255,255,.55); font-size:25px; background:rgba(255,255,255,.16); color:#fff; touch-action:none; backdrop-filter:blur(2px); box-shadow:inset 0 0 18px rgba(255,255,255,.25); }
+  .ctl button:active { background:rgba(250,204,21,.65); color:#111; }
+  #btnFire { width:76px; height:76px; font-size:32px; background:rgba(56,189,248,.28); }
+  #hint { text-align:center; opacity:.8; margin:5px 0 0; font-size:13px; }
+  @media (orientation:landscape) and (max-height:500px) {
+    h1, #sub, #hint { display:none; }
+    body { padding:0; }
+    #wrap { width:100vw; }
+    canvas { border-radius:0; height:100dvh; }
+    .grid { grid-template-columns:repeat(6,1fr); }
+    button.card { padding:5px 3px; font-size:14px; }
+    #menu h2 { font-size:15px; margin:4px 0 3px; }
+    .pill { padding:5px 11px; font-size:14px; }
+    #play { padding:10px 42px; font-size:20px; }
+    #fsBtn { padding:10px 18px; font-size:15px; }
+    .ctl button { width:56px; height:56px; }
+    #btnFire { width:68px; height:68px; }
+  }
 </style>
 </head>
 <body>
@@ -35,6 +56,20 @@
   <p id="sub">האחיינים נגד הדודים · סאנסה עם גלימה תמיד באה לעזור 🐶</p>
   <div id="stage">
     <canvas id="game" width="960" height="540"></canvas>
+    <div id="controls">
+      <div class="ctl">
+        <button id="btnRight" aria-label="ימינה">➡</button>
+        <button id="btnLeft" aria-label="שמאלה">⬅</button>
+        <div class="col">
+          <button id="btnUp" aria-label="כוון למעלה">⬆</button>
+          <button id="btnDown" aria-label="התכופף">⬇</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <button id="btnJump" aria-label="קפיצה">🦘</button>
+        <button id="btnFire" aria-label="ירי">🫧</button>
+      </div>
+    </div>
     <div id="menu">
       <h2>בחרו גיבור</h2>
       <div class="grid" id="heroes"></div>
@@ -42,20 +77,13 @@
       <div class="row" id="levels"></div>
       <h2>רמת קושי</h2>
       <div class="row" id="diffs"></div>
-      <button id="play">▶ שחקו</button>
+      <div id="playBar">
+        <button id="play">▶ שחקו</button>
+        <button id="fsBtn">⛶ מסך מלא</button>
+      </div>
     </div>
   </div>
-  <div id="controls">
-    <div class="ctl">
-      <button id="btnRight" aria-label="ימינה">➡</button>
-      <button id="btnLeft" aria-label="שמאלה">⬅</button>
-    </div>
-    <div class="ctl">
-      <button id="btnJump" aria-label="קפיצה">⬆</button>
-      <button id="btnFire" aria-label="ירי">🫧</button>
-    </div>
-  </div>
-  <p id="hint">במחשב: חצים לתנועה וקפיצה, רווח לירי. בטלפון: הכפתורים, ומומלץ לסובב לרוחב.</p>
+  <p id="hint">במחשב: חצים לתנועה, למעלה/למטה לכוון, רווח לירי. בטלפון: כפתורי הבועות על המסך, ומומלץ מסך מלא לרוחב.</p>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>
