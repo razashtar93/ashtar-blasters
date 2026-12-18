@@ -118,7 +118,7 @@ function startGame(carry = null) {
     x: 140, y: GROUND, vy: 0, jumps: 0, face: 1, camX: 0,
     lives: carry ? carry.lives : diff.lives, score: carry ? carry.score : 0, kills: 0, fireCd: 0, hurtCd: 0, shield: !!selHero.shield,
     worldWidth: layout.width, arenaX: layout.arenaX, portal: null, platforms: layout.platforms, pickups: layout.pickups.map(p => ({ ...p, taken: false })), powerUntil: {}, enemies: [], bubbles: [], particles: [],
-    boss: null, bossSpawned: false, sansa: null, sansaCd: 14,
+    boss: null, bossSpawned: false, sansa: null, sansaMeter: 35, sansaRescueUsed: false,
     over: false, won: false, t: 0,
   };
   game.enemies = layout.enemies.map(e => makeEnemy(e.kind, e.x, e.y));
@@ -136,6 +136,27 @@ function spawnBoss() {
   game.bossSpawned = true;
   game.boss = { x: game.worldWidth - 260, y: GROUND, hp: bossHpFor(game.level, game.diff), maxHp: bossHpFor(game.level, game.diff), t: 0, throwCd: 1.6, summonCd: 5, attackCd: 2.2, charge: 0, chargeDir: -1 }; game.projectiles = [];
 }
+
+function summonSansa() {
+  if (!game || game.sansa) return false;
+  game.sansa = { x: game.camX - 80, y: 400 };
+  return true;
+}
+const sansaBtn = document.getElementById("sansaBtn");
+const sansaFill = document.getElementById("sansaFill");
+function updateSansaButton() {
+  if (!game) return;
+  sansaFill.style.width = game.sansaMeter + "%";
+  sansaBtn.classList.toggle("ready", game.sansaMeter >= 100);
+}
+sansaBtn.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (game && game.sansaMeter >= 100 && summonSansa()) {
+    game.sansaMeter = 0;
+    game.pickupMsg = { text: "🐶 סאנסה עם הגלימה באה לעזור!", until: game.t + 1.6 };
+    updateSansaButton();
+  }
+});
 
 function burst(x, y, color = "#facc15") {
   for (let i = 0; i < 14; i++) game.particles.push({
@@ -242,8 +263,13 @@ function update(dt) {
   }
 
   // Sansa the caped dog always comes to help
-  game.sansaCd -= dt;
-  if (game.sansaCd <= 0 && !game.sansa) { game.sansa = { x: game.camX - 80, y: 400 }; game.sansaCd = 18; }
+  game.sansaMeter = Math.min(100, game.sansaMeter + dt * 1.6);
+  if (!game.sansa && game.lives === 1 && !game.sansaRescueUsed && !game.hero.noLose) {
+    game.sansaRescueUsed = true;
+    summonSansa();
+    game.pickupMsg = { text: "🐶 סאנסה באה להציל!", until: game.t + 1.8 };
+  }
+  updateSansaButton();
   if (game.sansa) {
     game.sansa.x += 520 * dt;
     game.sansa.y = 400 + Math.sin(game.t * 6) * 30; // low swoop: reaches ground enemies (y=470), not just flyers
@@ -364,7 +390,7 @@ function update(dt) {
   const before = game.enemies.length;
   game.enemies = game.enemies.filter(e => e.hp > 0);
   const killed = before - game.enemies.length;
-  if (killed > 0) { game.kills += killed; game.score += killed * 50; if (hero.healer && game.kills % 6 === 0) game.lives = Math.min(6, game.lives + 1); }
+  if (killed > 0) { game.sansaMeter = Math.min(100, game.sansaMeter + killed * 9); game.kills += killed; game.score += killed * 50; if (hero.healer && game.kills % 6 === 0) game.lives = Math.min(6, game.lives + 1); }
 
   for (const p of game.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; p.life -= dt; }
   game.particles = game.particles.filter(p => p.life > 0);

@@ -70,3 +70,10 @@ test("version label in menu matches the script cache-bust version", () => {
   assert.ok(label && script);
   assert.equal(label[1], script[1]);
 });
+
+test("Sansa button with meter exists and summons her when full", () => {
+  assert.ok(html.includes('id="sansaBtn"'));
+  assert.ok(html.includes('id="sansaFill"'));
+  assert.match(js, /sansaMeter >= 100/);
+  assert.match(js, /summonSansa/);
+});
