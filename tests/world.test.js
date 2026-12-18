@@ -42,3 +42,16 @@ test("platform landing and parallax are implemented", () => {
   assert.match(js, /camX \* 0\.3/);
   assert.match(js, /camX \* 0\.6/);
 });
+
+test("pickups are placed along the level with known kinds", async () => {
+  const { PICKUPS } = await import("../src/config.js");
+  for (const level of LEVELS) {
+    const { pickups } = buildLevelLayout(level);
+    assert.ok(pickups.length >= 6);
+    assert.ok(pickups.some(p => p.kind === "heart"));
+    assert.ok(pickups.some(p => PICKUPS[p.kind].seconds > 0));
+    for (const p of pickups) assert.ok(PICKUPS[p.kind], p.kind);
+  }
+  assert.match(js, /powerUntil/);
+  assert.match(js, /pk\.taken = true/);
+});

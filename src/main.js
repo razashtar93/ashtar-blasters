@@ -1,4 +1,4 @@
-import { HEROES, LEVELS, DIFFICULTIES, WORLD, buildLevelLayout } from "./config.js";
+import { HEROES, LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS } from "./config.js";
 
 const W = 960, H = 540, GROUND = 470;
 const canvas = document.getElementById("game");
@@ -103,7 +103,7 @@ function startGame() {
     hero: selHero, level: selLevel, diff,
     x: 140, y: GROUND, vy: 0, jumps: 0, face: 1, camX: 0,
     lives: diff.lives, score: 0, kills: 0, fireCd: 0, hurtCd: 0, shield: !!selHero.shield,
-    platforms: layout.platforms, enemies: [], bubbles: [], particles: [],
+    platforms: layout.platforms, pickups: layout.pickups.map(p => ({ ...p, taken: false })), powerUntil: {}, enemies: [], bubbles: [], particles: [],
     boss: null, bossSpawned: false, sansa: null, sansaCd: 14,
     over: false, won: false, t: 0,
   };
@@ -173,7 +173,7 @@ function update(dt) {
 
   game.fireCd -= dt; game.hurtCd -= dt;
   if ((keys.has(" ") || touch.fire) && game.fireCd <= 0) {
-    game.fireCd = hero.fireRate;
+    game.fireCd = hero.fireRate * (game.t < (game.powerUntil.rapid || 0) ? 0.45 : 1);
     let aimAngle;
     if (touch.aiming) {
       aimAngle = Math.atan2(touch.aimY, touch.aimX);
@@ -182,13 +182,26 @@ function update(dt) {
       const aim = (keys.has("ArrowUp") || touch.up) ? -0.55 : (keys.has("ArrowDown") || touch.down) && game.y < GROUND ? 0.55 : 0;
       aimAngle = game.face > 0 ? aim : Math.PI - aim;
     }
-    const angles = hero.spread === 3 ? [-0.18, 0, 0.18] : [0];
+    const spread = hero.spread === 3 || game.t < (game.powerUntil.power || 0) ? 3 : 1;
+    const angles = spread === 3 ? [-0.18, 0, 0.18] : [0];
     for (const a of angles) game.bubbles.push({
       x: game.x + Math.cos(aimAngle) * 36, y: game.y - (game.crouch ? 34 : 58) + Math.sin(aimAngle) * 10,
-      vx: 560 * Math.cos(aimAngle + a), vy: 560 * Math.sin(aimAngle + a), r: hero.bubble,
+      vx: 560 * Math.cos(aimAngle + a), vy: 560 * Math.sin(aimAngle + a), r: hero.bubble * (game.t < (game.powerUntil.big || 0) ? 2.2 : 1),
     });
   }
 
+  for (const pk of game.pickups) {
+    if (pk.taken) continue;
+    if (Math.abs(pk.x - game.x) < 46 && Math.abs(pk.y - (game.y - 40)) < 58) {
+      pk.taken = true;
+      const def = PICKUPS[pk.kind];
+      game.score += def.score || 0;
+      if (pk.kind === "heart") game.lives = Math.min(6, game.lives + 1);
+      if (def.seconds) game.powerUntil[pk.kind] = game.t + def.seconds;
+      game.pickupMsg = { text: `${def.emoji} ${def.label}!`, until: game.t + 1.6 };
+      burst(pk.x, pk.y, "#facc15");
+    }
+  }
   if (!game.bossSpawned && game.x >= WORLD.bossArenaX) spawnBoss();
 
   // Sansa the caped dog always comes to help
@@ -314,6 +327,18 @@ function draw() {
     ctx.fillText(`הבוס ${level.bossName} קרוב!`, arenaX + 60, GROUND - 96);
   }
 
+  for (const pk of game.pickups) {
+    if (pk.taken) continue;
+    const px2 = pk.x - camX;
+    if (px2 < -60 || px2 > W + 60) continue;
+    const bob = Math.sin(game.t * 3 + pk.x) * 6;
+    ctx.fillStyle = "rgba(255,255,255,.22)";
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px2, pk.y + bob, 25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = "28px serif"; ctx.textAlign = "center";
+    ctx.fillText(PICKUPS[pk.kind].emoji, px2, pk.y + bob + 10);
+  }
+
   for (const e of game.enemies) {
     const ex = e.x - camX;
     if (ex < -90 || ex > W + 90) continue;
@@ -360,6 +385,16 @@ function draw() {
   ctx.fillText(`ניקוד ${game.score}`, W - 16, 34);
   ctx.textAlign = "left";
   ctx.fillText("❤️".repeat(Math.max(0, game.lives)), 16, 34);
+  const activePowers = Object.entries(game.powerUntil).filter(([, until]) => game.t < until);
+  if (activePowers.length) {
+    ctx.font = "bold 17px system-ui";
+    ctx.fillText(activePowers.map(([k, until]) => `${PICKUPS[k].emoji} ${Math.ceil(until - game.t)}`).join("  "), 16, 62);
+  }
+  if (game.pickupMsg && game.t < game.pickupMsg.until) {
+    ctx.textAlign = "center"; ctx.font = "bold 30px system-ui"; ctx.fillStyle = "#facc15";
+    ctx.fillText(game.pickupMsg.text, W / 2, 130);
+    ctx.fillStyle = "#fff";
+  }
   if (!game.bossSpawned) {
     // Progress bar toward the boss
     const prog = Math.min(1, game.x / WORLD.bossArenaX);

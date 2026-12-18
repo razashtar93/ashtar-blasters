@@ -66,5 +66,23 @@ export function buildLevelLayout(level) {
       homeX: onPlatform ? platform.x + 90 : 700 + i * 205,
     });
   }
-  return { platforms, enemies };
+  const pickupKinds = ["star", "power", "heart", "big", "star", "rapid", "heart", "power"];
+  const pickups = pickupKinds.map((kind, i) => {
+    const platform = platforms[i % platforms.length];
+    const onPlatform = i % 2 === 0;
+    return {
+      kind,
+      x: onPlatform ? platform.x + 40 : 620 + i * 390,
+      y: onPlatform ? platform.y - 34 : WORLD.groundY - 40,
+    };
+  });
+  return { platforms, enemies, pickups };
 }
+
+export const PICKUPS = {
+  star: { emoji: "⭐", label: "כוכב", score: 100 },
+  heart: { emoji: "❤️", label: "לב", score: 0 },
+  power: { emoji: "🔫", label: "ירי כפול", score: 0, seconds: 14 },
+  big: { emoji: "🫧", label: "בועות ענקיות", score: 0, seconds: 14 },
+  rapid: { emoji: "⚡", label: "ירי מהיר", score: 0, seconds: 14 },
+};
