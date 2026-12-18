@@ -15,7 +15,7 @@ for (const name of ["bear", "smurf-biker", "space-ranger", "lion"]) {
 let selHero = HEROES[0], selLevel = LEVELS[0], selDiff = "medium", selMode = "regular", selCampaign = true;
 let game = null;
 const keys = new Set();
-const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false, aimX: 1, aimY: 0, aiming: false };
+const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false, dash: false, aimX: 1, aimY: 0, aiming: false };
 
 // ---------- menu ----------
 function buildMenu() {
@@ -164,16 +164,25 @@ function update(dt) {
   let right = keys.has("ArrowRight") || touch.right;
   if (game.t < (game.reverseUntil || 0)) [left, right] = [right, left];
   game.crouch = (keys.has("ArrowDown") || touch.down) && game.vy === 0;
-  if (left && !game.crouch) { game.x -= hero.speed * dt; game.face = -1; }
-  if (right && !game.crouch) { game.x += hero.speed * dt; game.face = 1; }
+  const moveSpeed = hero.speed * (game.y < GROUND ? 1.18 : 1);
+  if (left && !game.crouch) { game.x -= moveSpeed * dt; game.face = -1; }
+  if (right && !game.crouch) { game.x += moveSpeed * dt; game.face = 1; }
+  // Dash: quick burst with brief invulnerability, for dodging boss attacks.
+  game.dashCd = Math.max(0, (game.dashCd || 0) - dt);
+  if ((touch.dash || keys.has("Shift")) && game.dashCd <= 0) {
+    game.dashCd = 1.1; game.dashUntil = game.t + 0.22;
+    game.hurtCd = Math.max(game.hurtCd, 0.28);
+    burst(game.x, game.y - 30, "#e0f2fe");
+  }
+  if (game.t < (game.dashUntil || 0)) game.x += game.face * 780 * dt;
   game.x = Math.max(40, Math.min(game.worldWidth - 40, game.x));
 
   if ((touch.jump || (keys.has("ArrowUp") && !keys.has(" "))) && !game.jumpHeld) {
     const maxJumps = hero.doubleJump ? 2 : 1;
-    if (game.jumps < maxJumps) { game.vy = -hero.jump; game.jumps++; }
+    if (game.jumps < maxJumps) { game.vy = -hero.jump * 1.12; game.jumps++; }
   }
   game.jumpHeld = touch.jump || (keys.has("ArrowUp") && !keys.has(" "));
-  game.vy += 1500 * dt;
+  game.vy += 1250 * dt;
   const prevY = game.y;
   game.y += game.vy * dt;
   if (game.vy >= 0) {
@@ -280,7 +289,9 @@ function update(dt) {
       boss.x += boss.chargeDir * 620 * dt;
       if (boss.x < game.arenaX + 90) boss.chargeDir = 1;
       if (boss.x > homeX + 60) { boss.charge = 0; boss.x = homeX; }
-      boss.y = GROUND;
+      // Eitan wheelies/jumps during the charge: crouch to duck under him,
+      // or time a jump over the bike.
+      boss.y = GROUND - Math.sin(Math.min(1, (2.4 - boss.charge) / 2.4) * Math.PI) * 96;
     } else {
       boss.x = homeX + Math.sin(boss.t * 0.9) * 70;
       boss.y = GROUND - Math.abs(Math.sin(boss.t * 2.2)) * 30;
@@ -289,11 +300,11 @@ function update(dt) {
       boss.attackCd = 2.6;
       if (game.level.id === "ohad") {
         // Power chord: a sound wave rolling on the ground, jump over it.
-        game.projectiles.push({ kind: "wave", x: boss.x - 60, y: GROUND - 26, vx: -300, vy: 0 });
+        game.projectiles.push({ kind: "wave", x: boss.x - 60, y: GROUND - 22, vx: -235, vy: 0 });
         game.pickupMsg = { text: "🎸 אקורד חזק! קפצו!", until: game.t + 1.2 };
       } else if (game.level.id === "eitan") {
         boss.charge = 2.4; boss.chargeDir = -1;
-        game.pickupMsg = { text: "🏍️ איתן דוהר! קפצו מעליו!", until: game.t + 1.2 };
+        game.pickupMsg = { text: "🏍️ איתן קופץ עם האופנוע! התכופפו מתחתיו!", until: game.t + 1.4 };
       } else {
         // Raz changes the rules: controls reverse for a few seconds.
         const reversed = game.diff !== DIFFICULTIES.small;
@@ -305,8 +316,8 @@ function update(dt) {
     }
     if (game.level.id === "ohad" && boss.throwCd <= 0) {
       // Solo: music notes fall from above.
-      boss.throwCd = 1.5;
-      game.projectiles.push({ kind: "note", x: game.x + (Math.random() - 0.5) * 260, y: 40, vx: -40, vy: 240 });
+      boss.throwCd = 1.7;
+      game.projectiles.push({ kind: "note", x: game.x + (Math.random() - 0.5) * 300, y: 40, vx: -30, vy: 0, warnUntil: game.t + 0.55 });
     } else if (game.level.id !== "ohad" && boss.throwCd <= 0) {
       boss.throwCd = 1.9;
       game.enemies.push({ kind: "toy", x: boss.x - 50, y: boss.y - 120, hp: 1, speed: 260, wobble: 0, vy: -160 });
@@ -315,9 +326,11 @@ function update(dt) {
       boss.summonCd = 6;
       spawnEnemy(game.level.summon[Math.floor(Math.random() * game.level.summon.length)]);
     }
-    if (Math.abs(boss.x - game.x) < 76 && Math.abs(boss.y - game.y) < 104) hurtPlayer("boss");
+    if (Math.abs(boss.x - game.x) < 76 && Math.abs(boss.y - game.y) < (game.crouch ? 58 : 104)) hurtPlayer("boss");
   }
   for (const pr of game.projectiles || []) {
+    if (pr.warnUntil && game.t < pr.warnUntil) continue;
+    if (pr.kind === "note" && pr.vy === 0) pr.vy = 265;
     pr.x += pr.vx * dt; pr.y += pr.vy * dt;
     if (Math.abs(pr.x - game.x) < 42 && Math.abs(pr.y - (game.y - 40)) < 52) { pr.dead = true; hurtPlayer("boss"); }
     if (pr.y > GROUND + 10 || pr.x < game.camX - 80) pr.dead = true;
@@ -449,7 +462,11 @@ function draw() {
   }
 
   if (game.boss && !game.won) {
-    drawTemplate(game.boss.x - camX, game.boss.y, game.level.bossColor, game.level.bossName, 1.35, "😈");
+    if (game.level.id === "eitan") {
+      ctx.font = "92px serif"; ctx.textAlign = "center";
+      ctx.fillText("🏍️", game.boss.x - camX, game.boss.y + 16);
+    }
+    drawTemplate(game.boss.x - camX, game.boss.y - (game.level.id === "eitan" ? 34 : 0), game.level.bossColor, game.level.bossName, 1.35, game.level.id === "eitan" ? "🪖" : "😈");
     ctx.fillStyle = "#000a"; ctx.fillRect(W / 2 - 220, 48, 440, 20);
     ctx.fillStyle = "#ef4444"; ctx.fillRect(W / 2 - 216, 52, 432 * Math.max(0, game.boss.hp / game.boss.maxHp), 12);
     ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui"; ctx.textAlign = "center";
@@ -479,6 +496,11 @@ function draw() {
   for (const pr of game.projectiles || []) {
     ctx.font = pr.kind === "wave" ? "52px serif" : "40px serif";
     ctx.textAlign = "center";
+    if (pr.warnUntil && game.t < pr.warnUntil) {
+      ctx.fillStyle = "rgba(239,68,68,.5)";
+      ctx.beginPath(); ctx.ellipse(pr.x - camX, GROUND + 2, 30, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff";
+    }
     ctx.fillText(pr.kind === "wave" ? "🌊" : "🎵", pr.x - camX, pr.y);
   }
   for (const b of game.bubbles) {
@@ -567,7 +589,7 @@ document.getElementById("stage").addEventListener("touchend", e => {
   stick.addEventListener("pointerup", end);
   stick.addEventListener("pointercancel", end);
 }
-for (const [id, key] of [["btnLeft", "left"], ["btnRight", "right"], ["btnJump", "jump"], ["btnDown", "down"]]) {
+for (const [id, key] of [["btnLeft", "left"], ["btnRight", "right"], ["btnJump", "jump"], ["btnDown", "down"], ["btnDash", "dash"]]) {
   const el = document.getElementById(id);
   el.addEventListener("pointerdown", e => { e.preventDefault(); touch[key] = true; });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, () => touch[key] = false);

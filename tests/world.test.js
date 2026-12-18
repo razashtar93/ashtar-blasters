@@ -105,3 +105,9 @@ test("buzz rangers dive at the player and portal leads to next level", () => {
   assert.match(js, /selLevel = LEVELS\[idx \+ 1\]/);
   assert.match(js, /bossHitCd/);
 });
+
+test("Eitan jumps on the motorcycle and crouching dodges him", () => {
+  assert.match(js, /wheelies\/jumps/);
+  assert.match(js, /game\.crouch \? 58 : 104/);
+  assert.match(js, /🏍️/);
+});
