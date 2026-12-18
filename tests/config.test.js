@@ -33,3 +33,14 @@ test("boss HP scales down for little kids so fights stay finishable", () => {
   const ttk = bossHpFor(LEVELS[2], DIFFICULTIES.small) * ori.fireRate;
   assert.ok(ttk <= 35, `small final-boss TTK ${ttk}s is a grind for a 3-4 year old`);
 });
+
+test("boss names follow family relations per hero", async () => {
+  const { relationName } = await import("../src/config.js");
+  const lihan = HEROES.find(h => h.id === "lihan");
+  const romi = HEROES.find(h => h.id === "romi");
+  assert.equal(relationName(lihan, LEVELS[1]), "אבא איתן");
+  assert.equal(relationName(lihan, LEVELS[0]), "דוד אוהד");
+  assert.equal(relationName(romi, LEVELS[0]), "אבא אוהד");
+  assert.equal(relationName(romi, LEVELS[1]), "דוד איתן");
+  assert.equal(relationName(romi, LEVELS[2]), "דוד רז");
+});

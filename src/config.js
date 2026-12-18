@@ -2,12 +2,12 @@
 // by adding a record — the engine does not change.
 
 export const HEROES = [
-  { id: "lihan", name: "ליהן", age: 13, title: "הקפטן", color: "#2563eb", ability: "ירי מהיר כפול", fireRate: 0.16, speed: 300, jump: 620, spread: 1, bubble: 7 },
-  { id: "emily", name: "אמילי", age: 12, title: "הצלפת", color: "#db2777", ability: "ירי רחב", fireRate: 0.28, speed: 285, jump: 610, spread: 3, bubble: 7 },
-  { id: "romi", name: "רומי", age: 7, title: "הקופצת", color: "#f59e0b", ability: "קפיצה כפולה", fireRate: 0.24, speed: 330, jump: 700, spread: 1, bubble: 7, doubleJump: true },
-  { id: "shili", name: "שילי", age: 6, title: "המגנה", color: "#7c3aed", ability: "מגן בועה", fireRate: 0.26, speed: 275, jump: 600, spread: 1, bubble: 8, shield: true },
-  { id: "liron", name: "לירון", age: 4, title: "המרפאה", color: "#059669", ability: "לבבות מרפאים", fireRate: 0.34, speed: 260, jump: 580, spread: 1, bubble: 10, healer: true },
-  { id: "ori", name: "אורי", age: 3, title: "הבועות הענקיות", color: "#0891b2", ability: "בועות ענקיות", fireRate: 0.4, speed: 250, jump: 560, spread: 1, bubble: 16, noLose: true },
+  { id: "lihan", family: "gal", name: "ליהן", age: 13, title: "הקפטן", color: "#2563eb", ability: "ירי מהיר כפול", fireRate: 0.16, speed: 300, jump: 620, spread: 1, bubble: 7 },
+  { id: "emily", family: "gal", name: "אמילי", age: 12, title: "הצלפת", color: "#db2777", ability: "ירי רחב", fireRate: 0.28, speed: 285, jump: 610, spread: 3, bubble: 7 },
+  { id: "romi", family: "ohad", name: "רומי", age: 7, title: "הקופצת", color: "#f59e0b", ability: "קפיצה כפולה", fireRate: 0.24, speed: 330, jump: 700, spread: 1, bubble: 7, doubleJump: true },
+  { id: "shili", family: "gal", name: "שילי", age: 6, title: "המגנה", color: "#7c3aed", ability: "מגן בועה", fireRate: 0.26, speed: 275, jump: 600, spread: 1, bubble: 8, shield: true },
+  { id: "liron", family: "gal", name: "לירון", age: 4, title: "המרפאה", color: "#059669", ability: "לבבות מרפאים", fireRate: 0.34, speed: 260, jump: 580, spread: 1, bubble: 10, healer: true },
+  { id: "ori", family: "ohad", name: "אורי", age: 3, title: "הבועות הענקיות", color: "#0891b2", ability: "בועות ענקיות", fireRate: 0.4, speed: 250, jump: 560, spread: 1, bubble: 16, noLose: true },
 ];
 
 export const LEVELS = [
@@ -106,3 +106,14 @@ export const PICKUPS = {
   big: { emoji: "🫧", label: "בועות ענקיות", score: 0, seconds: 14 },
   rapid: { emoji: "⚡", label: "ירי מהיר", score: 0, seconds: 14 },
 };
+
+// How each hero calls each boss, by family relation. The kids of
+// Gal & Eitan say "אבא איתן" and "דוד אוהד"; the kids of Ohad & Hofit
+// say "אבא אוהד" and "דוד איתן". Raz is everyone's uncle.
+export const RELATIONS = {
+  gal: { ohad: "דוד אוהד", eitan: "אבא איתן", raz: "דוד רז", gal: "אמא גל", hofit: "דודה חופית", shalom: "סבא שלום", hanna: "סבתא חנה" },
+  ohad: { ohad: "אבא אוהד", eitan: "דוד איתן", raz: "דוד רז", gal: "דודה גל", hofit: "אמא חופית", shalom: "סבא שלום", hanna: "סבתא חנה" },
+};
+export function relationName(hero, level) {
+  return (RELATIONS[hero.family] || {})[level.id] || level.bossName;
+}

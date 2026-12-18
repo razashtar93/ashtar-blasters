@@ -1,4 +1,4 @@
-import { HEROES, LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS, bossHpFor, MODES } from "./config.js";
+import { HEROES, LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS, bossHpFor, MODES, relationName } from "./config.js";
 
 const W = 960, H = 540, GROUND = 470;
 const canvas = document.getElementById("game");
@@ -355,7 +355,7 @@ function update(dt) {
           game.won = true; stopMusic();
         } else {
           game.portal = { x: game.worldWidth - 220, y: GROUND };
-          game.pickupMsg = { text: "🚪 ניצחתם! היכנסו לפתח לשלב הבא", until: game.t + 3 };
+          game.pickupMsg = { text: `🚪 הילדים ניצחו את ${relationName(game.hero, game.level)}! היכנסו לפתח`, until: game.t + 3 };
         }
       }
     }
@@ -431,7 +431,7 @@ function draw() {
     ctx.font = "40px serif"; ctx.textAlign = "center";
     ctx.fillText("⚠️", arenaX + 60, GROUND - 130);
     ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui";
-    ctx.fillText(`הבוס ${level.bossName} קרוב!`, arenaX + 60, GROUND - 96);
+    ctx.fillText(`${relationName(game.hero, level)} קרוב!`, arenaX + 60, GROUND - 96);
   }
 
   for (const pk of game.pickups) {
@@ -534,7 +534,7 @@ function draw() {
     ctx.fillStyle = "#000a"; ctx.fillRect(W / 2 - 180, H - 30, 360, 14);
     ctx.fillStyle = "#22c55e"; ctx.fillRect(W / 2 - 177, H - 27, 354 * prog, 8);
     ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "bold 15px system-ui";
-    ctx.fillText(`מתקדמים אל ${game.level.bossName} ➡`, W / 2, H - 38);
+    ctx.fillText(`מתקדמים אל ${relationName(game.hero, game.level)} ➡`, W / 2, H - 38);
   }
 
   if (game.over || game.won) {
@@ -543,8 +543,8 @@ function draw() {
     ctx.font = "bold 46px system-ui";
     ctx.fillText(game.won
       ? (LEVELS.indexOf(game.level) === LEVELS.length - 1 && selCampaign
-        ? "🏆 ניצחתם במשחק! האחיינים ניצחו את הדוד רז!"
-        : `🎉 ניצחתם את ${game.level.bossName}!`)
+        ? `🏆 ניצחתם במשחק! הילדים ניצחו את ${relationName(game.hero, game.level)}!`
+        : `🎉 הילדים ניצחו את ${relationName(game.hero, game.level)}!`)
       : "אוי, נגמרו הלבבות", W / 2, 220);
     ctx.font = "24px system-ui";
     ctx.fillText(`הניקוד: ${game.score}`, W / 2, 272);
