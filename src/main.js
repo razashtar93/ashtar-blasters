@@ -79,7 +79,35 @@ document.getElementById("fsBtn").onclick = async () => {
   } catch { /* CSS fullscreen already applied */ }
 };
 
-// ---------- audio: tiny original chiptune loop ----------
+// ---------- audio: tiny original chiptune loop + synth sound effects ----------
+let muted = false;
+document.getElementById("muteBtn").onclick = e => {
+  muted = !muted;
+  e.currentTarget.textContent = muted ? "🔇" : "🔊";
+  if (muted) stopMusic(); else if (game && !game.over && !game.won) startMusic(game.level);
+};
+function sfx(kind) {
+  if (muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = {
+      shoot: [660, 0.06, "sine"], hit: [220, 0.08, "square"], pickup: [880, 0.12, "sine"],
+      hurt: [140, 0.18, "sawtooth"], jump: [440, 0.1, "sine"], dash: [990, 0.08, "triangle"],
+      warn: [196, 0.25, "square"], sansa: [523, 0.14, "triangle"], win: [784, 0.35, "triangle"],
+    }[kind];
+    if (!notes) return;
+    const [freq, dur, type] = notes;
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(60, freq * (kind === "jump" || kind === "pickup" ? 1.6 : 0.6)), audioCtx.currentTime + dur);
+    gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+    if (kind === "win") setTimeout(() => sfx("pickup"), 160);
+  } catch { /* no audio */ }
+}
 let audioCtx = null, musicTimer = null, noteIdx = 0;
 function startMusic(level) {
   stopMusic();
@@ -153,7 +181,7 @@ sansaBtn.addEventListener("pointerdown", e => {
   e.preventDefault();
   if (game && game.sansaMeter >= 100 && summonSansa()) {
     game.sansaMeter = 0;
-    game.pickupMsg = { text: "🐶 סאנסה עם הגלימה באה לעזור!", until: game.t + 1.6 };
+    game.pickupMsg = { text: "🐶 סאנסה עם הגלימה באה לעזור!", until: game.t + 1.6 }; sfx("sansa");
     updateSansaButton();
   }
 });
@@ -173,7 +201,7 @@ function hurtPlayer(source = "enemy") {
   if (game.shield) { game.shield = false; game.hurtCd = 1.2; burst(game.x, game.y - 50, "#a78bfa"); return; }
   if (!game.hero.noLose) game.lives -= damage;
   game.hurtCd = 1.2;
-  burst(game.x, game.y - 50, "#f87171");
+  burst(game.x, game.y - 50, "#f87171"); sfx("hurt");
   if (game.lives <= 0) { game.over = true; stopMusic(); }
 }
 
@@ -191,7 +219,7 @@ function update(dt) {
   // Dash: quick burst with brief invulnerability, for dodging boss attacks.
   game.dashCd = Math.max(0, (game.dashCd || 0) - dt);
   if ((touch.dash || keys.has("Shift")) && game.dashCd <= 0) {
-    game.dashCd = 1.1; game.dashUntil = game.t + 0.22;
+    game.dashCd = 1.1; game.dashUntil = game.t + 0.22; sfx("dash");
     game.hurtCd = Math.max(game.hurtCd, 0.28);
     burst(game.x, game.y - 30, "#e0f2fe");
   }
@@ -200,7 +228,7 @@ function update(dt) {
 
   if ((touch.jump || (keys.has("ArrowUp") && !keys.has(" "))) && !game.jumpHeld) {
     const maxJumps = hero.doubleJump ? 2 : 1;
-    if (game.jumps < maxJumps) { game.vy = -hero.jump * 1.12; game.jumps++; }
+    if (game.jumps < maxJumps) { game.vy = -hero.jump * 1.12; game.jumps++; sfx("jump"); }
   }
   game.jumpHeld = touch.jump || (keys.has("ArrowUp") && !keys.has(" "));
   game.vy += 1250 * dt;
@@ -222,7 +250,7 @@ function update(dt) {
 
   game.fireCd -= dt; game.hurtCd -= dt;
   if ((keys.has(" ") || touch.fire) && game.fireCd <= 0) {
-    game.fireCd = hero.fireRate * (game.t < (game.powerUntil.rapid || 0) ? 0.45 : 1);
+    sfx("shoot"); game.fireCd = hero.fireRate * (game.t < (game.powerUntil.rapid || 0) ? 0.45 : 1);
     let aimAngle;
     if (touch.aiming) {
       aimAngle = Math.atan2(touch.aimY, touch.aimX);
@@ -248,10 +276,10 @@ function update(dt) {
       if (pk.kind === "heart") game.lives = Math.min(6, game.lives + 1);
       if (def.seconds) game.powerUntil[pk.kind] = game.t + def.seconds;
       game.pickupMsg = { text: `${def.emoji} ${def.label}!`, until: game.t + 1.6 };
-      burst(pk.x, pk.y, "#facc15");
+      burst(pk.x, pk.y, "#facc15"); sfx("pickup");
     }
   }
-  if (!game.bossSpawned && game.x >= game.arenaX) spawnBoss();
+  if (!game.bossSpawned && game.x >= game.arenaX) { spawnBoss(); sfx("warn"); }
   if (game.portal && Math.abs(game.x - game.portal.x) < 56) {
     const idx = LEVELS.indexOf(game.level);
     if (selCampaign && idx < LEVELS.length - 1) {
@@ -259,7 +287,7 @@ function update(dt) {
       startGame({ lives: Math.min(6, game.lives + 1), score: game.score });
       return;
     }
-    game.won = true; stopMusic();
+    game.won = true; stopMusic(); sfx("win");
   }
 
   // Sansa the caped dog always comes to help
@@ -367,7 +395,7 @@ function update(dt) {
   for (const b of game.bubbles) {
     for (const e of game.enemies) {
       if (e.hp > 0 && Math.abs(b.x - e.x) < 52 && Math.abs(b.y - (e.y - 44)) < 58) {
-        e.hp -= 1; b.dead = true; burst(b.x, b.y, "#7dd3fc");
+        e.hp -= 1; b.dead = true; burst(b.x, b.y, "#7dd3fc"); sfx("hit");
       }
     }
     if (game.boss && Math.abs(b.x - game.boss.x) < 66 && Math.abs(b.y - (game.boss.y - 80)) < 96) {
@@ -378,7 +406,7 @@ function update(dt) {
         game.boss = null;
         const isFinalBoss = LEVELS.indexOf(game.level) === LEVELS.length - 1;
         if (isFinalBoss || !selCampaign) {
-          game.won = true; stopMusic();
+          game.won = true; stopMusic(); sfx("win");
         } else {
           game.portal = { x: game.worldWidth - 220, y: GROUND };
           game.pickupMsg = { text: `🚪 הילדים ניצחו את ${relationName(game.hero, game.level)}! היכנסו לפתח`, until: game.t + 3 };

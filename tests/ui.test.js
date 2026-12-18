@@ -77,3 +77,10 @@ test("Sansa button with meter exists and summons her when full", () => {
   assert.match(js, /sansaMeter >= 100/);
   assert.match(js, /summonSansa/);
 });
+
+test("sound effects and mute button exist", () => {
+  assert.ok(html.includes('id="muteBtn"'));
+  assert.match(js, /function sfx/);
+  for (const kind of ["shoot", "hit", "pickup", "hurt", "jump", "dash", "win"])
+    assert.ok(js.includes(`sfx("${kind}")`), kind);
+});
