@@ -347,11 +347,11 @@ function draw() {
   const props = level.id === "ohad" ? ["🎸", "🔊", "🎤", "💿", "🎧"]
     : level.id === "eitan" ? ["🏠", "🚦", "🌳", "🛑", "🚗"]
     : ["🧸", "🎈", "🎲", "🪀", "🎁"];
-  ctx.font = "64px serif"; ctx.textAlign = "center";
+  ctx.font = "54px serif"; ctx.textAlign = "center";
   for (let i = 0; i < 7; i++) {
     const bx = ((i * 430 - camX * 0.45) % (W + 430) + W + 430) % (W + 430) - 120;
-    ctx.globalAlpha = 0.85;
-    ctx.fillText(props[i % props.length], bx, 428);
+    ctx.globalAlpha = 0.55;
+    ctx.fillText(props[i % props.length], bx, 252 + (i % 2) * 36);
     ctx.globalAlpha = 1;
   }
   ctx.fillStyle = level.ground; ctx.fillRect(0, GROUND + 6, W, H - GROUND);

@@ -14,19 +14,19 @@ export const LEVELS = [
   {
     id: "ohad", bossName: "אוהד", bossTitle: "מלך הגיטרה החשמלית",
     place: "הסלון שהפך לבמת רוק", sky: ["#312e81", "#7c2d12"], ground: "#451a03",
-    enemies: ["bear"], bossColor: "#dc2626", bossHp: 40, killsToBoss: 10,
+    enemies: ["bear"], bossColor: "#dc2626", bossHp: 95, killsToBoss: 10,
     summon: ["bear"], music: [220, 220, 262, 330, 220, 220, 392, 330],
   },
   {
     id: "eitan", bossName: "איתן", bossTitle: "מלך האופנוע",
     place: "הכביש של כנופיית הדרדסים", sky: ["#0c4a6e", "#164e63"], ground: "#1f2937",
-    enemies: ["smurf-biker", "smurf-biker", "bear"], bossColor: "#111827", bossHp: 55, killsToBoss: 12,
+    enemies: ["smurf-biker", "smurf-biker", "bear"], bossColor: "#111827", bossHp: 130, killsToBoss: 12,
     summon: ["smurf-biker"], music: [196, 247, 294, 247, 196, 247, 392, 294],
   },
   {
     id: "raz", bossName: "רז", bossTitle: "הדוד המצחיק, הבוס האחרון",
     place: "מבצר הצעצועים של הדוד", sky: ["#4a044e", "#831843"], ground: "#3b0764",
-    enemies: ["space-ranger", "lion"], bossColor: "#f97316", bossHp: 80, killsToBoss: 12,
+    enemies: ["space-ranger", "lion"], bossColor: "#f97316", bossHp: 185, killsToBoss: 12,
     summon: ["bear", "smurf-biker"], music: [165, 165, 196, 262, 165, 165, 330, 392],
   },
 ];

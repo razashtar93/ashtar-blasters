@@ -64,3 +64,9 @@ test("each boss has a unique attack and themed props", () => {
   assert.match(js, /props = level\.id === "ohad"/);
   assert.match(js, /level\.id === "eitan"/);
 });
+
+test("bosses are tanky and background props sit high, not like pickups", () => {
+  assert.ok(LEVELS[0].bossHp >= 90);
+  assert.ok(LEVELS[2].bossHp > LEVELS[1].bossHp && LEVELS[1].bossHp > LEVELS[0].bossHp);
+  assert.match(js, /252 \+ \(i % 2\) \* 36/);
+});
