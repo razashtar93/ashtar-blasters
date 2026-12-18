@@ -15,7 +15,7 @@ for (const name of ["bear", "smurf-biker", "space-ranger", "lion"]) {
 let selHero = HEROES[0], selLevel = LEVELS[0], selDiff = "medium";
 let game = null;
 const keys = new Set();
-const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false };
+const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false, aimX: 1, aimY: 0, aiming: false };
 
 // ---------- menu ----------
 function buildMenu() {
@@ -146,11 +146,18 @@ function update(dt) {
   game.fireCd -= dt; game.hurtCd -= dt;
   if ((keys.has(" ") || touch.fire) && game.fireCd <= 0) {
     game.fireCd = hero.fireRate;
-    const aim = (keys.has("ArrowUp") || touch.up) ? -0.55 : (keys.has("ArrowDown") || touch.down) && game.y < GROUND ? 0.55 : 0;
+    let aimAngle;
+    if (touch.aiming) {
+      aimAngle = Math.atan2(touch.aimY, touch.aimX);
+      if (Math.abs(touch.aimX) > 0.2) game.face = touch.aimX > 0 ? 1 : -1;
+    } else {
+      const aim = (keys.has("ArrowUp") || touch.up) ? -0.55 : (keys.has("ArrowDown") || touch.down) && game.y < GROUND ? 0.55 : 0;
+      aimAngle = game.face > 0 ? aim : Math.PI - aim;
+    }
     const angles = hero.spread === 3 ? [-0.18, 0, 0.18] : [0];
     for (const a of angles) game.bubbles.push({
-      x: game.x + game.face * 34, y: game.y - (game.crouch ? 34 : 58),
-      vx: game.face * 560 * Math.cos(a + aim), vy: 560 * Math.sin(a + aim), r: hero.bubble,
+      x: game.x + Math.cos(aimAngle) * 36, y: game.y - (game.crouch ? 34 : 58) + Math.sin(aimAngle) * 10,
+      vx: 560 * Math.cos(aimAngle + a), vy: 560 * Math.sin(aimAngle + a), r: hero.bubble,
     });
   }
 
@@ -308,7 +315,33 @@ canvas.addEventListener("pointerdown", () => {
 });
 window.addEventListener("keydown", e => { keys.add(e.key); if (e.key === " ") e.preventDefault(); });
 window.addEventListener("keyup", e => keys.delete(e.key));
-for (const [id, key] of [["btnLeft", "left"], ["btnRight", "right"], ["btnJump", "jump"], ["btnFire", "fire"], ["btnUp", "up"], ["btnDown", "down"]]) {
+for (const ev of ["gesturestart", "gesturechange", "gestureend", "dblclick"])
+  document.addEventListener(ev, e => { if (e.target.closest("#stage")) e.preventDefault(); }, { passive: false });
+document.getElementById("stage").addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+
+// Call-of-Duty style aim stick: drag the knob to aim, holding it fires.
+{
+  const stick = document.getElementById("aimStick");
+  const knob = document.getElementById("aimKnob");
+  let activeId = null;
+  const setKnob = (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
+  const handle = e => {
+    const r = stick.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const max = r.width / 2 - 10, len = Math.hypot(dx, dy) || 1;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    setKnob(dx, dy);
+    touch.aimX = dx / max; touch.aimY = dy / max;
+    touch.aiming = len > 12;
+    touch.fire = len > 18;
+  };
+  stick.addEventListener("pointerdown", e => { e.preventDefault(); activeId = e.pointerId; stick.setPointerCapture(activeId); handle(e); });
+  stick.addEventListener("pointermove", e => { if (e.pointerId === activeId) handle(e); });
+  const end = e => { if (e.pointerId !== activeId) return; activeId = null; touch.fire = false; touch.aiming = false; setKnob(0, 0); };
+  stick.addEventListener("pointerup", end);
+  stick.addEventListener("pointercancel", end);
+}
+for (const [id, key] of [["btnLeft", "left"], ["btnRight", "right"], ["btnJump", "jump"], ["btnDown", "down"]]) {
   const el = document.getElementById(id);
   el.addEventListener("pointerdown", e => { e.preventDefault(); touch[key] = true; });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, () => touch[key] = false);
