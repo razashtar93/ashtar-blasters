@@ -65,8 +65,8 @@ test("dash button exists for dodging boss attacks", () => {
 });
 
 test("version label in menu matches the script cache-bust version", () => {
-  const label = html.match(/גרסה (\d+)/);
-  const script = html.match(/main\.js\?v=(\d+)/);
+  const label = html.match(/גרסה (\d+\.\d+\.\d+)/);
+  const script = html.match(/main\.js\?v=([\d.]+)/);
   assert.ok(label && script);
   assert.equal(label[1], script[1]);
 });
