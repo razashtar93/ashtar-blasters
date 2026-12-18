@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LEVELS, WORLD, buildLevelLayout } from "../src/config.js";
+import { LEVELS, WORLD, DIFFICULTIES, buildLevelLayout } from "../src/config.js";
 
 const js = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 
@@ -69,4 +69,15 @@ test("bosses are tanky and background props sit high, not like pickups", () => {
   assert.ok(LEVELS[0].bossHp >= 90);
   assert.ok(LEVELS[2].bossHp > LEVELS[1].bossHp && LEVELS[1].bossHp > LEVELS[0].bossHp);
   assert.match(js, /252 \+ \(i % 2\) \* 36/);
+});
+
+test("on small the boss cannot take hearts, and Sansa reaches ground enemies", () => {
+  assert.equal(DIFFICULTIES.small.bossDamage, 0);
+  assert.match(js, /source === "boss" \? game\.diff\.bossDamage : 1/);
+  assert.match(js, /hurtPlayer\("boss"\)/);
+  // Sansa swoops at y=400+-30; ground enemies sit at y=470, inside her
+  // 120px reach. At her old y=300 she flew over almost everyone.
+  assert.match(js, /game\.sansa\.y = 400 \+ Math\.sin/);
+  // The reverse-controls message must not claim controls flipped on small.
+  assert.match(js, /רז ניסה לשנות את החוקים/);
 });

@@ -129,10 +129,14 @@ function burst(x, y, color = "#facc15") {
   });
 }
 
-function hurtPlayer() {
+function hurtPlayer(source = "enemy") {
   if (game.hurtCd > 0 || game.over) return;
+  // On "small" the boss is scary but harmless (bossDamage: 0): little
+  // kids can bump into him and his attacks without losing hearts.
+  const damage = source === "boss" ? game.diff.bossDamage : 1;
+  if (damage === 0) { game.hurtCd = 1.2; burst(game.x, game.y - 50, "#facc15"); return; }
   if (game.shield) { game.shield = false; game.hurtCd = 1.2; burst(game.x, game.y - 50, "#a78bfa"); return; }
-  if (!game.hero.noLose) game.lives -= 1;
+  if (!game.hero.noLose) game.lives -= damage;
   game.hurtCd = 1.2;
   burst(game.x, game.y - 50, "#f87171");
   if (game.lives <= 0) { game.over = true; stopMusic(); }
@@ -207,10 +211,10 @@ function update(dt) {
 
   // Sansa the caped dog always comes to help
   game.sansaCd -= dt;
-  if (game.sansaCd <= 0 && !game.sansa) { game.sansa = { x: game.camX - 80, y: 300 }; game.sansaCd = 18; }
+  if (game.sansaCd <= 0 && !game.sansa) { game.sansa = { x: game.camX - 80, y: 400 }; game.sansaCd = 18; }
   if (game.sansa) {
     game.sansa.x += 520 * dt;
-    game.sansa.y = 300 + Math.sin(game.t * 6) * 40;
+    game.sansa.y = 400 + Math.sin(game.t * 6) * 30; // low swoop: reaches ground enemies (y=470), not just flyers
     for (const e of game.enemies) if (Math.abs(e.x - game.sansa.x) < 70 && Math.abs(e.y - game.sansa.y) < 120) e.hp = 0;
     if (game.sansa.x > game.camX + W + 100) game.sansa = null;
   }
@@ -233,7 +237,7 @@ function update(dt) {
       if (e.kind === "bear") e.y = e.baseY - Math.abs(Math.sin(game.t * 5 + e.wobble)) * 34;
       if (e.kind === "space-ranger" && !e.aggro) e.y = e.baseY - 150 + Math.sin(game.t * 2 + e.wobble) * 18;
     }
-    if (Math.abs(e.x - game.x) < 46 && Math.abs(e.y - game.y) < (game.crouch ? 40 : 68)) { e.hp = 0; hurtPlayer(); }
+    if (Math.abs(e.x - game.x) < 46 && Math.abs(e.y - game.y) < (game.crouch ? 40 : 68)) { e.hp = 0; hurtPlayer(e.kind === "toy" ? "boss" : "enemy"); }
   }
 
   if (game.boss) {
@@ -263,8 +267,9 @@ function update(dt) {
         game.pickupMsg = { text: "🏍️ איתן דוהר! קפצו מעליו!", until: game.t + 1.2 };
       } else {
         // Raz changes the rules: controls reverse for a few seconds.
-        if (game.diff !== DIFFICULTIES.small) game.reverseUntil = game.t + 4;
-        game.pickupMsg = { text: "😂 רז שינה את החוקים! הכיוונים הפוכים!", until: game.t + 1.6 };
+        const reversed = game.diff !== DIFFICULTIES.small;
+        if (reversed) game.reverseUntil = game.t + 4;
+        game.pickupMsg = { text: reversed ? "😂 רז שינה את החוקים! הכיוונים הפוכים!" : "😂 רז ניסה לשנות את החוקים!", until: game.t + 1.6 };
         for (let i = 0; i < 3; i++)
           game.enemies.push({ kind: "toy", x: boss.x - 50, y: boss.y - 130, hp: 1, speed: 200 + i * 70, wobble: 0, vy: -260 - i * 60 });
       }
@@ -281,11 +286,11 @@ function update(dt) {
       boss.summonCd = 6;
       spawnEnemy(game.level.summon[Math.floor(Math.random() * game.level.summon.length)]);
     }
-    if (Math.abs(boss.x - game.x) < 76 && Math.abs(boss.y - game.y) < 104) hurtPlayer();
+    if (Math.abs(boss.x - game.x) < 76 && Math.abs(boss.y - game.y) < 104) hurtPlayer("boss");
   }
   for (const pr of game.projectiles || []) {
     pr.x += pr.vx * dt; pr.y += pr.vy * dt;
-    if (Math.abs(pr.x - game.x) < 42 && Math.abs(pr.y - (game.y - 40)) < 52) { pr.dead = true; hurtPlayer(); }
+    if (Math.abs(pr.x - game.x) < 42 && Math.abs(pr.y - (game.y - 40)) < 52) { pr.dead = true; hurtPlayer("boss"); }
     if (pr.y > GROUND + 10 || pr.x < game.camX - 80) pr.dead = true;
   }
   if (game.projectiles) game.projectiles = game.projectiles.filter(pr => !pr.dead);
