@@ -111,3 +111,8 @@ test("Eitan jumps on the motorcycle and crouching dodges him", () => {
   assert.match(js, /game\.crouch \? 58 : 104/);
   assert.match(js, /🏍️/);
 });
+
+test("final boss ends the game directly, no portal", () => {
+  assert.match(js, /isFinalBoss/);
+  assert.match(js, /ניצחתם במשחק/);
+});

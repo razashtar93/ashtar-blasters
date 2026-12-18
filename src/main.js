@@ -349,9 +349,14 @@ function update(dt) {
       if (game.t >= (game.bossHitCd || 0)) { game.boss.hp -= 1; game.bossHitCd = game.t + 0.09; }
       if (game.boss.hp <= 0 && !game.portal) {
         game.score += 500; burst(game.boss.x, game.boss.y - 80);
-        game.portal = { x: game.worldWidth - 220, y: GROUND };
         game.boss = null;
-        game.pickupMsg = { text: "🚪 ניצחתם! היכנסו לפתח לשלב הבא", until: game.t + 3 };
+        const isFinalBoss = LEVELS.indexOf(game.level) === LEVELS.length - 1;
+        if (isFinalBoss || !selCampaign) {
+          game.won = true; stopMusic();
+        } else {
+          game.portal = { x: game.worldWidth - 220, y: GROUND };
+          game.pickupMsg = { text: "🚪 ניצחתם! היכנסו לפתח לשלב הבא", until: game.t + 3 };
+        }
       }
     }
   }
@@ -536,7 +541,11 @@ function draw() {
     ctx.fillStyle = "rgba(8,6,30,.78)"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#fff"; ctx.textAlign = "center";
     ctx.font = "bold 46px system-ui";
-    ctx.fillText(game.won ? `🎉 ניצחתם את ${game.level.bossName}!` : "אוי, נגמרו הלבבות", W / 2, 220);
+    ctx.fillText(game.won
+      ? (LEVELS.indexOf(game.level) === LEVELS.length - 1 && selCampaign
+        ? "🏆 ניצחתם במשחק! האחיינים ניצחו את הדוד רז!"
+        : `🎉 ניצחתם את ${game.level.bossName}!`)
+      : "אוי, נגמרו הלבבות", W / 2, 220);
     ctx.font = "24px system-ui";
     ctx.fillText(`הניקוד: ${game.score}`, W / 2, 272);
     ctx.fillText("לחצו כדי לחזור לתפריט", W / 2, 330);
