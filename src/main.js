@@ -32,6 +32,19 @@ function buildMenu() {
   }
   const levelsEl = document.getElementById("levels");
   levelsEl.innerHTML = "";
+  if (save.best > 0) {
+    const info = document.createElement("span");
+    info.className = "pill";
+    info.textContent = `🏆 שיא: ${save.best} · ניצחונות: ${save.wins}`;
+    levelsEl.appendChild(info);
+  }
+  if (save.unlocked > 0 && save.unlocked < LEVELS.length) {
+    const cont = document.createElement("button");
+    cont.className = "pill";
+    cont.textContent = `⏩ המשיכו מ${LEVELS[save.unlocked].bossName}`;
+    cont.onclick = () => { selCampaign = true; selLevel = LEVELS[save.unlocked]; buildMenu(); };
+    levelsEl.appendChild(cont);
+  }
   const campaignBtn = document.createElement("button");
   campaignBtn.className = "pill" + (selCampaign ? " sel" : "");
   campaignBtn.textContent = "🎮 משחק מלא: אוהד ← איתן ← רז";
@@ -68,7 +81,6 @@ document.getElementById("play").onclick = () => {
   menu.style.display = "none";
   document.getElementById("sansaBtn").style.display = "block";
   document.getElementById("sansaMeter").style.display = "block";
-  if (selCampaign) selLevel = LEVELS[0];
   startGame();
 };
 document.getElementById("fsBtn").onclick = async () => {
@@ -158,6 +170,22 @@ function startMusic(level) {
 }
 function stopMusic() { if (musicTimer) clearInterval(musicTimer); musicTimer = null; }
 
+// ---------- saved progress & best scores (localStorage) ----------
+const save = {
+  best: Number(localStorage.getItem("ab-best") || 0),
+  unlocked: Number(localStorage.getItem("ab-unlocked") || 0), // furthest level index reached
+  wins: Number(localStorage.getItem("ab-wins") || 0),
+};
+function recordResult() {
+  game.newRecord = game.score > save.best;
+  if (game.newRecord) { save.best = game.score; localStorage.setItem("ab-best", save.best); }
+  const idx = LEVELS.indexOf(game.level);
+  if (game.won) {
+    save.wins++; localStorage.setItem("ab-wins", save.wins);
+    if (idx + 1 > save.unlocked) { save.unlocked = idx + 1; localStorage.setItem("ab-unlocked", save.unlocked); }
+  }
+}
+
 // ---------- game state ----------
 function makeEnemy(kind, x, y) {
   return {
@@ -216,6 +244,14 @@ sansaBtn.addEventListener("pointerdown", e => {
   }
 });
 
+function spawnConfetti() {
+  game.confetti = Array.from({ length: 140 }, () => ({
+    x: Math.random() * W, y: -Math.random() * H,
+    vy: 90 + Math.random() * 160, vx: (Math.random() - 0.5) * 60,
+    size: 5 + Math.random() * 8, rot: Math.random() * Math.PI,
+    color: ["#facc15", "#38bdf8", "#f472b6", "#4ade80", "#a78bfa"][Math.floor(Math.random() * 5)],
+  }));
+}
 function burst(x, y, color = "#facc15") {
   for (let i = 0; i < 14; i++) game.particles.push({
     x, y, vx: (Math.random() - 0.5) * 320, vy: -Math.random() * 300, life: 0.7, color,
@@ -232,7 +268,7 @@ function hurtPlayer(source = "enemy") {
   if (!game.hero.noLose) game.lives -= damage;
   game.hurtCd = 1.2;
   burst(game.x, game.y - 50, "#f87171"); sfx("hurt"); if (settings.vibrate && navigator.vibrate) navigator.vibrate(60);
-  if (game.lives <= 0) { game.over = true; stopMusic(); }
+  if (game.lives <= 0) { game.over = true; stopMusic(); recordResult(); }
 }
 
 function update(dt) {
@@ -317,7 +353,7 @@ function update(dt) {
       startGame({ lives: Math.min(6, game.lives + 1), score: game.score });
       return;
     }
-    game.won = true; stopMusic(); sfx("win");
+    game.won = true; stopMusic(); sfx("win"); recordResult(); spawnConfetti();
   }
 
   // Sansa the caped dog always comes to help
@@ -436,7 +472,7 @@ function update(dt) {
         game.boss = null;
         const isFinalBoss = LEVELS.indexOf(game.level) === LEVELS.length - 1;
         if (isFinalBoss || !selCampaign) {
-          game.won = true; stopMusic(); sfx("win");
+          game.won = true; stopMusic(); sfx("win"); recordResult(); spawnConfetti();
         } else {
           game.portal = { x: game.worldWidth - 220, y: GROUND };
           game.pickupMsg = { text: `🚪 הילדים ניצחו את ${relationName(game.hero, game.level)}! היכנסו לפתח`, until: game.t + 3 };
@@ -630,9 +666,21 @@ function draw() {
         ? `🏆 ניצחתם במשחק! הילדים ניצחו את ${relationName(game.hero, game.level)}!`
         : `🎉 הילדים ניצחו את ${relationName(game.hero, game.level)}!`)
       : "אוי, נגמרו הלבבות", W / 2, 220);
+    if (game.won) {
+      const stars = game.lives >= 4 ? 3 : game.lives >= 2 ? 2 : 1;
+      ctx.font = "52px system-ui";
+      ctx.fillText("⭐".repeat(stars) + "☆".repeat(3 - stars), W / 2, 292);
+      ctx.font = "64px system-ui";
+      ctx.fillText("🐶🦸", W / 2, 150);
+    }
     ctx.font = "24px system-ui";
-    ctx.fillText(`הניקוד: ${game.score}`, W / 2, 272);
-    ctx.fillText("לחצו כדי לחזור לתפריט", W / 2, 330);
+    ctx.fillText(`הניקוד: ${game.score}${game.newRecord ? "  🎉 שיא חדש!" : `  ·  השיא: ${save.best}`}`, W / 2, game.won ? 340 : 272);
+    ctx.fillText("לחצו כדי לחזור לתפריט", W / 2, game.won ? 386 : 330);
+    if (game.confetti) for (const c of game.confetti) {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+      ctx.fillStyle = c.color; ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+      ctx.restore();
+    }
   }
 }
 

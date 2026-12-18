@@ -91,3 +91,10 @@ test("Sansa button is hidden on the menu, shown in game", () => {
   assert.match(html, /id="sansaBtn" style="display:none"/);
   assert.match(js, /sansaBtn"\)\.style\.display = "block"/);
 });
+
+test("progress, best score and confetti victory screen are saved/shown", () => {
+  assert.match(js, /ab-best/);
+  assert.match(js, /ab-unlocked/);
+  assert.match(js, /spawnConfetti/);
+  assert.match(js, /שיא חדש/);
+});
