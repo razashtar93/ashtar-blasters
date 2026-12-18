@@ -51,3 +51,9 @@ test("sprite assets referenced by the game exist on disk", () => {
 test("aim stick is on the left, movement arrows on the right", () => {
   assert.ok(html.indexOf('id="aimCtl"') < html.indexOf('id="moveCtl"'));
 });
+
+test("menu defaults to full campaign, specific level is single-level", () => {
+  assert.match(js, /selCampaign = true/);
+  assert.match(js, /משחק מלא/);
+  assert.match(js, /selCampaign && idx < LEVELS\.length - 1/);
+});

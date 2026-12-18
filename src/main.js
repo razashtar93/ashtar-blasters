@@ -12,7 +12,7 @@ for (const name of ["bear", "smurf-biker", "space-ranger", "lion"]) {
   sprites[name] = img;
 }
 
-let selHero = HEROES[0], selLevel = LEVELS[0], selDiff = "medium", selMode = "regular";
+let selHero = HEROES[0], selLevel = LEVELS[0], selDiff = "medium", selMode = "regular", selCampaign = true;
 let game = null;
 const keys = new Set();
 const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false, aimX: 1, aimY: 0, aiming: false };
@@ -32,11 +32,16 @@ function buildMenu() {
   }
   const levelsEl = document.getElementById("levels");
   levelsEl.innerHTML = "";
+  const campaignBtn = document.createElement("button");
+  campaignBtn.className = "pill" + (selCampaign ? " sel" : "");
+  campaignBtn.textContent = "🎮 משחק מלא: אוהד ← איתן ← רז";
+  campaignBtn.onclick = () => { selCampaign = true; selLevel = LEVELS[0]; buildMenu(); };
+  levelsEl.appendChild(campaignBtn);
   LEVELS.forEach((level, i) => {
     const b = document.createElement("button");
-    b.className = "pill" + (level === selLevel ? " sel" : "");
-    b.textContent = `${i + 1}. ${level.bossName} · ${level.bossTitle}`;
-    b.onclick = () => { selLevel = level; buildMenu(); };
+    b.className = "pill" + (!selCampaign && level === selLevel ? " sel" : "");
+    b.textContent = `רק שלב ${i + 1}: ${level.bossName}`;
+    b.onclick = () => { selCampaign = false; selLevel = level; buildMenu(); };
     levelsEl.appendChild(b);
   });
   const diffsEl = document.getElementById("diffs");
@@ -59,7 +64,7 @@ function buildMenu() {
   }
 }
 buildMenu();
-document.getElementById("play").onclick = () => { menu.style.display = "none"; startGame(); };
+document.getElementById("play").onclick = () => { menu.style.display = "none"; if (selCampaign) selLevel = LEVELS[0]; startGame(); };
 document.getElementById("fsBtn").onclick = async () => {
   // iPhone Safari has no element fullscreen, so use a CSS fullscreen
   // that fills the viewport, and try the real API where it exists.
@@ -219,7 +224,7 @@ function update(dt) {
   if (!game.bossSpawned && game.x >= game.arenaX) spawnBoss();
   if (game.portal && Math.abs(game.x - game.portal.x) < 56) {
     const idx = LEVELS.indexOf(game.level);
-    if (idx < LEVELS.length - 1) {
+    if (selCampaign && idx < LEVELS.length - 1) {
       selLevel = LEVELS[idx + 1];
       startGame({ lives: Math.min(6, game.lives + 1), score: game.score });
       return;
