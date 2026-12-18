@@ -1,0 +1,315 @@
+import { HEROES, LEVELS, DIFFICULTIES } from "./config.js";
+
+const W = 960, H = 540, GROUND = 470;
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const menu = document.getElementById("menu");
+
+const sprites = {};
+for (const name of ["bear", "smurf-biker", "space-ranger", "lion"]) {
+  const img = new Image();
+  img.src = `./assets/${name}.png`;
+  sprites[name] = img;
+}
+
+let selHero = HEROES[0], selLevel = LEVELS[0], selDiff = "medium";
+let game = null;
+const keys = new Set();
+const touch = { left: false, right: false, jump: false, fire: false };
+
+// ---------- menu ----------
+function buildMenu() {
+  const heroesEl = document.getElementById("heroes");
+  heroesEl.innerHTML = "";
+  for (const hero of HEROES) {
+    const b = document.createElement("button");
+    b.className = "card" + (hero === selHero ? " sel" : "");
+    b.style.background = hero.color + "33";
+    b.style.color = "#fff";
+    b.innerHTML = `<span style="font-size:30px">🦸</span><br>${hero.name} · ${hero.age}<small>${hero.title} · ${hero.ability}</small><small>טמפלייט, תמונה בהמשך</small>`;
+    b.onclick = () => { selHero = hero; buildMenu(); };
+    heroesEl.appendChild(b);
+  }
+  const levelsEl = document.getElementById("levels");
+  levelsEl.innerHTML = "";
+  LEVELS.forEach((level, i) => {
+    const b = document.createElement("button");
+    b.className = "pill" + (level === selLevel ? " sel" : "");
+    b.textContent = `${i + 1}. ${level.bossName} · ${level.bossTitle}`;
+    b.onclick = () => { selLevel = level; buildMenu(); };
+    levelsEl.appendChild(b);
+  });
+  const diffsEl = document.getElementById("diffs");
+  diffsEl.innerHTML = "";
+  for (const [key, diff] of Object.entries(DIFFICULTIES)) {
+    const b = document.createElement("button");
+    b.className = "pill" + (key === selDiff ? " sel" : "");
+    b.textContent = diff.label;
+    b.onclick = () => { selDiff = key; buildMenu(); };
+    diffsEl.appendChild(b);
+  }
+}
+buildMenu();
+document.getElementById("play").onclick = () => { menu.style.display = "none"; startGame(); };
+
+// ---------- audio: tiny original chiptune loop ----------
+let audioCtx = null, musicTimer = null, noteIdx = 0;
+function startMusic(level) {
+  stopMusic();
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const playNote = () => {
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = "square";
+      osc.frequency.value = level.music[noteIdx++ % level.music.length];
+      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.24);
+    };
+    playNote();
+    musicTimer = setInterval(playNote, 240);
+  } catch { /* no audio, game still works */ }
+}
+function stopMusic() { if (musicTimer) clearInterval(musicTimer); musicTimer = null; }
+
+// ---------- game state ----------
+function startGame() {
+  const diff = DIFFICULTIES[selDiff];
+  game = {
+    hero: selHero, level: selLevel, diff,
+    x: 120, y: GROUND, vy: 0, jumps: 0, face: 1,
+    lives: diff.lives, score: 0, kills: 0, fireCd: 0, hurtCd: 0, shield: !!selHero.shield,
+    enemies: [], bubbles: [], particles: [], spawnCd: 0.5,
+    boss: null, bossSpawned: false, sansa: null, sansaCd: 14,
+    over: false, won: false, t: 0,
+  };
+  startMusic(selLevel);
+}
+
+function spawnEnemy(kind) {
+  const flying = kind === "space-ranger";
+  game.enemies.push({
+    kind, x: W + 60, y: flying ? 150 + Math.random() * 140 : GROUND,
+    hp: game.diff.enemyHp + (kind === "smurf-biker" ? 1 : 0),
+    speed: (kind === "smurf-biker" ? 230 : kind === "lion" ? 170 : 120) * game.diff.enemySpeed,
+    wobble: Math.random() * 10,
+  });
+}
+
+function spawnBoss() {
+  game.bossSpawned = true;
+  game.boss = { x: W - 170, y: GROUND, hp: game.level.bossHp, maxHp: game.level.bossHp, t: 0, throwCd: 1.6, summonCd: 5 };
+}
+
+function burst(x, y, color = "#facc15") {
+  for (let i = 0; i < 14; i++) game.particles.push({
+    x, y, vx: (Math.random() - 0.5) * 320, vy: -Math.random() * 300, life: 0.7, color,
+  });
+}
+
+function hurtPlayer() {
+  if (game.hurtCd > 0 || game.over) return;
+  if (game.shield) { game.shield = false; game.hurtCd = 1.2; burst(game.x, game.y - 50, "#a78bfa"); return; }
+  if (!game.hero.noLose) game.lives -= 1;
+  game.hurtCd = 1.2;
+  burst(game.x, game.y - 50, "#f87171");
+  if (game.lives <= 0) { game.over = true; stopMusic(); }
+}
+
+function update(dt) {
+  if (!game || game.over || game.won) return;
+  game.t += dt;
+  const hero = game.hero;
+  const left = keys.has("ArrowLeft") || touch.left;
+  const right = keys.has("ArrowRight") || touch.right;
+  if (left) { game.x -= hero.speed * dt; game.face = -1; }
+  if (right) { game.x += hero.speed * dt; game.face = 1; }
+  game.x = Math.max(40, Math.min(W - 40, game.x));
+
+  if ((keys.has("ArrowUp") || touch.jump) && !game.jumpHeld) {
+    const maxJumps = hero.doubleJump ? 2 : 1;
+    if (game.jumps < maxJumps) { game.vy = -hero.jump; game.jumps++; }
+  }
+  game.jumpHeld = keys.has("ArrowUp") || touch.jump;
+  game.vy += 1500 * dt;
+  game.y += game.vy * dt;
+  if (game.y >= GROUND) { game.y = GROUND; game.vy = 0; game.jumps = 0; }
+
+  game.fireCd -= dt; game.hurtCd -= dt;
+  if ((keys.has(" ") || touch.fire) && game.fireCd <= 0) {
+    game.fireCd = hero.fireRate;
+    const angles = hero.spread === 3 ? [-0.18, 0, 0.18] : [0];
+    for (const a of angles) game.bubbles.push({
+      x: game.x + game.face * 34, y: game.y - 58,
+      vx: game.face * 560 * Math.cos(a), vy: 560 * Math.sin(a), r: hero.bubble,
+    });
+  }
+
+  if (!game.bossSpawned) {
+    game.spawnCd -= dt;
+    if (game.spawnCd <= 0) {
+      spawnEnemy(game.level.enemies[Math.floor(Math.random() * game.level.enemies.length)]);
+      game.spawnCd = Math.max(0.7, 1.6 - game.kills * 0.06);
+    }
+    if (game.kills >= game.level.killsToBoss) spawnBoss();
+  }
+
+  // Sansa the caped dog always comes to help
+  game.sansaCd -= dt;
+  if (game.sansaCd <= 0 && !game.sansa) { game.sansa = { x: -80, y: 300 }; game.sansaCd = 18; }
+  if (game.sansa) {
+    game.sansa.x += 520 * dt;
+    game.sansa.y = 300 + Math.sin(game.t * 6) * 40;
+    for (const e of game.enemies) if (Math.abs(e.x - game.sansa.x) < 70 && Math.abs(e.y - game.sansa.y) < 120) e.hp = 0;
+    if (game.sansa.x > W + 100) game.sansa = null;
+  }
+
+  for (const e of game.enemies) {
+    e.x -= e.speed * dt;
+    if (e.kind === "bear") e.y = GROUND - Math.abs(Math.sin(game.t * 5 + e.wobble)) * 46;
+    if (Math.abs(e.x - game.x) < 52 && Math.abs(e.y - game.y) < 76) { e.hp = 0; hurtPlayer(); }
+    if (e.x < -70) { e.hp = 0; if (!hero.noLose && game.diff !== DIFFICULTIES.small) hurtPlayer(); }
+  }
+
+  if (game.boss) {
+    const boss = game.boss;
+    boss.t += dt;
+    boss.x = W - 170 + Math.sin(boss.t * 0.9) * 60;
+    boss.y = GROUND - Math.abs(Math.sin(boss.t * 2.2)) * 30;
+    boss.throwCd -= dt; boss.summonCd -= dt;
+    if (boss.throwCd <= 0) {
+      boss.throwCd = 1.7;
+      game.enemies.push({ kind: "toy", x: boss.x - 50, y: boss.y - 120, hp: 1, speed: 260, wobble: 0, vy: -160 });
+    }
+    if (boss.summonCd <= 0 && boss.hp < boss.maxHp * 0.6) {
+      boss.summonCd = 6;
+      spawnEnemy(game.level.summon[Math.floor(Math.random() * game.level.summon.length)]);
+    }
+    if (Math.abs(boss.x - game.x) < 80 && Math.abs(boss.y - game.y) < 110) hurtPlayer();
+  }
+
+  for (const b of game.bubbles) { b.x += b.vx * dt; b.y += b.vy * dt; }
+  for (const b of game.bubbles) {
+    for (const e of game.enemies) {
+      if (e.hp > 0 && Math.abs(b.x - e.x) < 52 && Math.abs(b.y - (e.y - 44)) < 58) {
+        e.hp -= 1; b.dead = true; burst(b.x, b.y, "#7dd3fc");
+      }
+    }
+    if (game.boss && Math.abs(b.x - game.boss.x) < 66 && Math.abs(b.y - (game.boss.y - 80)) < 96) {
+      game.boss.hp -= 1; b.dead = true; burst(b.x, b.y, "#fda4af");
+      if (game.boss.hp <= 0) { game.won = true; game.score += 500; burst(game.boss.x, game.boss.y - 80); stopMusic(); }
+    }
+  }
+  game.bubbles = game.bubbles.filter(b => !b.dead && b.x > -30 && b.x < W + 30);
+  const before = game.enemies.length;
+  game.enemies = game.enemies.filter(e => e.hp > 0);
+  const killed = before - game.enemies.length;
+  if (killed > 0) { game.kills += killed; game.score += killed * 50; if (hero.healer && game.kills % 6 === 0) game.lives = Math.min(6, game.lives + 1); }
+
+  for (const p of game.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; p.life -= dt; }
+  game.particles = game.particles.filter(p => p.life > 0);
+}
+
+// ---------- drawing ----------
+function drawTemplate(x, y, color, name, scale = 1, emoji = "🦸") {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.roundRect(-26, -96, 52, 96, 24); ctx.fill();
+  ctx.fillStyle = "#fde68a";
+  ctx.beginPath(); ctx.arc(0, -112, 24, 0, Math.PI * 2); ctx.fill();
+  ctx.font = "30px serif"; ctx.textAlign = "center";
+  ctx.fillText(emoji, 0, -46);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui";
+  ctx.fillText(name, 0, 24);
+  ctx.restore();
+}
+
+function draw() {
+  const level = game ? game.level : selLevel;
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, level.sky[0]); grad.addColorStop(1, level.sky[1]);
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = level.ground; ctx.fillRect(0, GROUND + 6, W, H - GROUND);
+  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "bold 20px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(level.place, W / 2, 34);
+  if (!game) return;
+
+  for (const e of game.enemies) {
+    if (e.kind === "toy") { ctx.font = "44px serif"; ctx.fillText("🧸", e.x, e.y); continue; }
+    const img = sprites[e.kind];
+    const size = e.kind === "smurf-biker" ? 118 : 96;
+    if (img.complete && img.naturalWidth) ctx.drawImage(img, e.x - size / 2, e.y - size, size, size);
+    else { ctx.font = "56px serif"; ctx.fillText("👾", e.x, e.y); }
+  }
+
+  if (game.sansa) {
+    ctx.save(); ctx.translate(game.sansa.x, game.sansa.y);
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath(); ctx.moveTo(-16, -8); ctx.lineTo(-86, 22); ctx.lineTo(-20, 34); ctx.closePath(); ctx.fill();
+    ctx.font = "62px serif"; ctx.textAlign = "center"; ctx.fillText("🐶", 0, 20);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 16px system-ui"; ctx.fillText("סאנסה!", 0, 52);
+    ctx.restore();
+  }
+
+  if (game.boss && !game.won) {
+    drawTemplate(game.boss.x, game.boss.y, game.level.bossColor, game.level.bossName, 1.55, "😈");
+    ctx.fillStyle = "#000a"; ctx.fillRect(W / 2 - 220, 48, 440, 20);
+    ctx.fillStyle = "#ef4444"; ctx.fillRect(W / 2 - 216, 52, 432 * Math.max(0, game.boss.hp / game.boss.maxHp), 12);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui";
+    ctx.fillText(`${game.level.bossName} · ${game.level.bossTitle}`, W / 2, 92);
+  }
+
+  if (game.hurtCd <= 0 || Math.floor(game.t * 12) % 2 === 0)
+    drawTemplate(game.x, game.y, game.hero.color, game.hero.name, 1, "🦸");
+  if (game.shield) {
+    ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(game.x, game.y - 62, 58, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  for (const b of game.bubbles) {
+    ctx.fillStyle = "rgba(125,211,252,.45)"; ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  for (const p of game.particles) { ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 6, 6); }
+
+  ctx.fillStyle = "#fff"; ctx.font = "bold 22px system-ui"; ctx.textAlign = "right";
+  ctx.fillText(`ניקוד ${game.score}`, W - 16, 34);
+  ctx.textAlign = "left";
+  ctx.fillText("❤️".repeat(Math.max(0, game.lives)), 16, 34);
+  if (!game.bossSpawned) {
+    ctx.textAlign = "center"; ctx.font = "bold 18px system-ui";
+    ctx.fillText(`עוד ${Math.max(0, game.level.killsToBoss - game.kills)} עד הבוס ${game.level.bossName}`, W / 2, H - 16);
+  }
+
+  if (game.over || game.won) {
+    ctx.fillStyle = "rgba(8,6,30,.78)"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+    ctx.font = "bold 46px system-ui";
+    ctx.fillText(game.won ? `🎉 ניצחתם את ${game.level.bossName}!` : "אוי, נגמרו הלבבות", W / 2, 220);
+    ctx.font = "24px system-ui";
+    ctx.fillText(`הניקוד: ${game.score}`, W / 2, 272);
+    ctx.fillText("לחצו כדי לחזור לתפריט", W / 2, 330);
+  }
+}
+
+canvas.addEventListener("pointerdown", () => {
+  if (game && (game.over || game.won)) { game = null; menu.style.display = "block"; buildMenu(); }
+});
+window.addEventListener("keydown", e => { keys.add(e.key); if (e.key === " ") e.preventDefault(); });
+window.addEventListener("keyup", e => keys.delete(e.key));
+for (const [id, key] of [["btnLeft", "left"], ["btnRight", "right"], ["btnJump", "jump"], ["btnFire", "fire"]]) {
+  const el = document.getElementById(id);
+  el.addEventListener("pointerdown", e => { e.preventDefault(); touch[key] = true; });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, () => touch[key] = false);
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
