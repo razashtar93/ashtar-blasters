@@ -1,4 +1,4 @@
-import { HEROES, LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS } from "./config.js";
+import { HEROES, LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS, bossHpFor } from "./config.js";
 
 const W = 960, H = 540, GROUND = 470;
 const canvas = document.getElementById("game");
@@ -120,7 +120,7 @@ function spawnEnemy(kind) {
 
 function spawnBoss() {
   game.bossSpawned = true;
-  game.boss = { x: WORLD.width - 260, y: GROUND, hp: game.level.bossHp, maxHp: game.level.bossHp, t: 0, throwCd: 1.6, summonCd: 5, attackCd: 2.2, charge: 0, chargeDir: -1 }; game.projectiles = [];
+  game.boss = { x: WORLD.width - 260, y: GROUND, hp: bossHpFor(game.level, game.diff), maxHp: bossHpFor(game.level, game.diff), t: 0, throwCd: 1.6, summonCd: 5, attackCd: 2.2, charge: 0, chargeDir: -1 }; game.projectiles = [];
 }
 
 function burst(x, y, color = "#facc15") {

@@ -32,10 +32,16 @@ export const LEVELS = [
 ];
 
 export const DIFFICULTIES = {
-  small: { label: "קטנים", enemySpeed: 0.65, enemyHp: 1, lives: 5, bossDamage: 0 },
-  medium: { label: "בינוניים", enemySpeed: 1, enemyHp: 2, lives: 4, bossDamage: 1 },
-  big: { label: "גדולים", enemySpeed: 1.3, enemyHp: 3, lives: 3, bossDamage: 1 },
+  small: { label: "קטנים", enemySpeed: 0.65, enemyHp: 1, lives: 5, bossDamage: 0, bossHpScale: 0.45 },
+  medium: { label: "בינוניים", enemySpeed: 1, enemyHp: 2, lives: 4, bossDamage: 1, bossHpScale: 0.75 },
+  big: { label: "גדולים", enemySpeed: 1.3, enemyHp: 3, lives: 3, bossDamage: 1, bossHpScale: 1 },
 };
+
+// Boss HP scales with difficulty: the headline bossHp is the "big kids"
+// value, so little kids get a boss fight they can actually finish.
+export function bossHpFor(level, diff) {
+  return Math.round(level.bossHp * diff.bossHpScale);
+}
 
 // Scrolling world layout, as data. The player runs right through a long
 // level (MapleStory / Blip & Blop style), the camera follows, enemies

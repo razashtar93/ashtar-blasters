@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HEROES, LEVELS, DIFFICULTIES } from "../src/config.js";
+import { HEROES, LEVELS, DIFFICULTIES, bossHpFor } from "../src/config.js";
 
 test("six heroes with unique ids and abilities", () => {
   assert.equal(HEROES.length, 6);
@@ -19,4 +19,17 @@ test("every level has enemies, music and a boss", () => {
     assert.ok(level.bossHp > 0);
   }
   assert.ok(DIFFICULTIES.small.lives > DIFFICULTIES.big.lives);
+});
+
+test("boss HP scales down for little kids so fights stay finishable", () => {
+  for (const level of LEVELS) {
+    assert.ok(bossHpFor(level, DIFFICULTIES.small) < bossHpFor(level, DIFFICULTIES.medium));
+    assert.ok(bossHpFor(level, DIFFICULTIES.medium) < bossHpFor(level, DIFFICULTIES.big));
+    assert.equal(bossHpFor(level, DIFFICULTIES.big), level.bossHp);
+  }
+  // Slowest hero (Ori, 0.4s per bubble) vs final boss on "small":
+  // perfect-hit time-to-kill must stay under ~35 seconds.
+  const ori = HEROES.find(h => h.id === "ori");
+  const ttk = bossHpFor(LEVELS[2], DIFFICULTIES.small) * ori.fireRate;
+  assert.ok(ttk <= 35, `small final-boss TTK ${ttk}s is a grind for a 3-4 year old`);
 });
