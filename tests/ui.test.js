@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const js = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+
+test("every element id used in JS exists in the HTML", () => {
+  const used = [...js.matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]);
+  assert.ok(used.length > 5);
+  for (const id of new Set(used)) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id} in index.html`);
+  }
+});
+
+test("anti-zoom protections are in place for iOS", () => {
+  assert.match(html, /user-scalable=no/);
+  assert.match(html, /touch-action:none/);
+  assert.match(html, /-webkit-touch-callout:none/);
+  assert.match(js, /gesturestart/);
+  assert.match(js, /e\.touches\.length > 1/); // pinch block
+  assert.match(js, /lastTouchEnd/); // double-tap block
+  assert.match(js, /contextmenu/);
+});
+
+test("fullscreen has a CSS fallback for iPhone Safari", () => {
+  assert.match(html, /fake-fullscreen/);
+  assert.match(js, /classList\.toggle\("fake-fullscreen"\)/);
+  assert.match(js, /webkitRequestFullscreen/);
+});
+
+test("aim stick and movement controls exist", () => {
+  for (const id of ["btnLeft", "btnRight", "btnJump", "btnDown", "aimStick", "aimKnob", "play", "fsBtn"])
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  assert.match(js, /touch\.aiming/);
+});
+
+test("sprite assets referenced by the game exist on disk", () => {
+  for (const name of ["bear", "smurf-biker", "space-ranger", "lion"])
+    assert.ok(existsSync(new URL(`../assets/${name}.png`, import.meta.url)), name);
+});

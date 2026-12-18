@@ -52,10 +52,17 @@ function buildMenu() {
 buildMenu();
 document.getElementById("play").onclick = () => { menu.style.display = "none"; startGame(); };
 document.getElementById("fsBtn").onclick = async () => {
+  // iPhone Safari has no element fullscreen, so use a CSS fullscreen
+  // that fills the viewport, and try the real API where it exists.
+  document.body.classList.toggle("fake-fullscreen");
+  const stage = document.getElementById("stage");
   try {
-    await document.getElementById("stage").requestFullscreen();
-    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
-  } catch { /* fullscreen not available, game still works */ }
+    if (document.body.classList.contains("fake-fullscreen")) {
+      if (stage.requestFullscreen) await stage.requestFullscreen();
+      else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
+    } else if (document.fullscreenElement) await document.exitFullscreen();
+  } catch { /* CSS fullscreen already applied */ }
 };
 
 // ---------- audio: tiny original chiptune loop ----------
@@ -318,6 +325,14 @@ window.addEventListener("keyup", e => keys.delete(e.key));
 for (const ev of ["gesturestart", "gesturechange", "gestureend", "dblclick"])
   document.addEventListener(ev, e => { if (e.target.closest("#stage")) e.preventDefault(); }, { passive: false });
 document.getElementById("stage").addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+// iOS ignores user-scalable=no: block pinch and double-tap zoom ourselves.
+document.addEventListener("touchstart", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.getElementById("stage").addEventListener("touchend", e => {
+  const now = Date.now();
+  if (now - lastTouchEnd < 350) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
 
 // Call-of-Duty style aim stick: drag the knob to aim, holding it fires.
 {
