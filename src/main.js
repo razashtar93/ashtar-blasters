@@ -301,6 +301,8 @@ function draw() {
   }
 }
 
+document.addEventListener("contextmenu", e => { if (e.target.closest("#stage")) e.preventDefault(); });
+document.addEventListener("selectstart", e => { if (e.target.closest("#stage")) e.preventDefault(); });
 canvas.addEventListener("pointerdown", () => {
   if (game && (game.over || game.won)) { game = null; menu.style.display = "block"; buildMenu(); }
 });
