@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { LEVELS, WORLD, buildLevelLayout } from "../src/config.js";
+
+const js = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+
+test("world is a long scrolling level with a boss arena at the end", () => {
+  assert.ok(WORLD.width > 960 * 3);
+  assert.ok(WORLD.bossArenaX < WORLD.width - 500);
+  assert.ok(WORLD.aggroRange > 200 && WORLD.aggroRange < 700);
+});
+
+test("every level layout has platforms and enemies spread along the way", () => {
+  for (const level of LEVELS) {
+    const { platforms, enemies } = buildLevelLayout(level);
+    assert.ok(platforms.length >= 6);
+    assert.ok(enemies.length >= 10);
+    for (const e of enemies) {
+      assert.ok(e.x > 400 && e.x < WORLD.bossArenaX, `enemy at ${e.x}`);
+      assert.ok(level.enemies.includes(e.kind));
+    }
+    const xs = enemies.map(e => e.x);
+    assert.ok(Math.max(...xs) - Math.min(...xs) > 1500, "enemies spread out");
+  }
+});
+
+test("camera follows player and locks in boss arena", () => {
+  assert.match(js, /camX/);
+  assert.match(js, /bossSpawned\s*\n?\s*\? WORLD\.width - W/);
+  assert.match(js, /game\.x >= WORLD\.bossArenaX/);
+});
+
+test("enemies idle at home and aggro only when player is close", () => {
+  assert.match(js, /dist < WORLD\.aggroRange/);
+  assert.match(js, /e\.homeX \+ Math\.sin/); // idle patrol/dance at home
+  assert.match(js, /if \(e\.aggro\)/);
+});
+
+test("platform landing and parallax are implemented", () => {
+  assert.match(js, /prevY <= pf\.y/);
+  assert.match(js, /camX \* 0\.3/);
+  assert.match(js, /camX \* 0\.6/);
+});

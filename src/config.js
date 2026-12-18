@@ -36,3 +36,35 @@ export const DIFFICULTIES = {
   medium: { label: "בינוניים", enemySpeed: 1, enemyHp: 2, lives: 4, bossDamage: 1 },
   big: { label: "גדולים", enemySpeed: 1.3, enemyHp: 3, lives: 3, bossDamage: 1 },
 };
+
+// Scrolling world layout, as data. The player runs right through a long
+// level (MapleStory / Blip & Blop style), the camera follows, enemies
+// wait at fixed spots and only aggro when the player comes close, and
+// the boss arena at the end locks the camera.
+export const WORLD = {
+  width: 4400,
+  groundY: 470,
+  aggroRange: 400,
+  bossArenaX: 3560,
+};
+
+export function buildLevelLayout(level) {
+  const platforms = [];
+  const heights = [360, 300, 390, 320, 370, 290, 380, 330];
+  for (let i = 0; i < 8; i++) {
+    platforms.push({ x: 520 + i * 380, y: heights[i], w: 190 });
+  }
+  const enemies = [];
+  for (let i = 0; i < 14; i++) {
+    const kind = level.enemies[i % level.enemies.length];
+    const onPlatform = i % 3 === 2;
+    const platform = platforms[Math.min(platforms.length - 1, Math.floor(i / 2))];
+    enemies.push({
+      kind,
+      x: onPlatform ? platform.x + 90 : 700 + i * 205,
+      y: onPlatform ? platform.y : WORLD.groundY,
+      homeX: onPlatform ? platform.x + 90 : 700 + i * 205,
+    });
+  }
+  return { platforms, enemies };
+}

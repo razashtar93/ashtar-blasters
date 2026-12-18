@@ -23,6 +23,14 @@ test("anti-zoom protections are in place for iOS", () => {
   assert.match(js, /contextmenu/);
 });
 
+test("menu stays scrollable and tappable despite the anti-zoom lock", () => {
+  // Portrait menu is taller than the stage: touchmove must not block its scroll.
+  assert.match(js, /touchmove[\s\S]*?!e\.target\.closest\("#menu"\)/);
+  // A quick hero-then-Play tap must not lose its click to the double-tap block.
+  assert.match(js, /lastTouchEnd < 350 && !e\.target\.closest\("#menu"\)/);
+  assert.match(html, /#menu \{ touch-action:pan-y; \}/);
+});
+
 test("fullscreen has a CSS fallback for iPhone Safari", () => {
   assert.match(html, /fake-fullscreen/);
   assert.match(js, /classList\.toggle\("fake-fullscreen"\)/);
