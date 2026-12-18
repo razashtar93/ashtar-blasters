@@ -32,10 +32,21 @@ export const LEVELS = [
 ];
 
 export const DIFFICULTIES = {
-  small: { label: "קטנים", enemySpeed: 0.65, enemyHp: 1, lives: 5, bossDamage: 0, bossHpScale: 0.45 },
-  medium: { label: "בינוניים", enemySpeed: 1, enemyHp: 2, lives: 4, bossDamage: 1, bossHpScale: 0.75 },
-  big: { label: "גדולים", enemySpeed: 1.3, enemyHp: 3, lives: 3, bossDamage: 1, bossHpScale: 1 },
+  small: { label: "קטנים", enemySpeed: 0.65, enemyHp: 1, lives: 5, bossDamage: 0, bossHpScale: 0.45, enemyCount: 12, lengthScale: 0.8 },
+  medium: { label: "בינוניים", enemySpeed: 1, enemyHp: 2, lives: 4, bossDamage: 1, bossHpScale: 0.75, enemyCount: 26, lengthScale: 1.4 },
+  big: { label: "גדולים", enemySpeed: 1.3, enemyHp: 3, lives: 3, bossDamage: 1, bossHpScale: 1, enemyCount: 40, lengthScale: 1.9 },
+  legendary: { label: "אגדי 🔥", enemySpeed: 1.55, enemyHp: 4, lives: 3, bossDamage: 1, bossHpScale: 1.45, enemyCount: 58, lengthScale: 2.5 },
 };
+
+// Short game vs regular game. Regular is about 3x longer; the small-kids
+// difficulty is always short.
+export const MODES = {
+  short: { label: "משחק מקוצר", lengthScale: 1 },
+  regular: { label: "משחק רגיל", lengthScale: 3 },
+};
+export function modeScaleFor(diffKey, modeKey) {
+  return diffKey === "small" ? 1 : MODES[modeKey].lengthScale;
+}
 
 // Boss HP scales with difficulty: the headline bossHp is the "big kids"
 // value, so little kids get a boss fight they can actually finish.
@@ -54,35 +65,38 @@ export const WORLD = {
   bossArenaX: 3560,
 };
 
-export function buildLevelLayout(level) {
+export function buildLevelLayout(level, diff = DIFFICULTIES.medium, modeKey = "short") {
+  const scale = diff.lengthScale * modeScaleFor(
+    Object.keys(DIFFICULTIES).find(k => DIFFICULTIES[k] === diff) || "medium", modeKey);
+  const width = Math.round(WORLD.width * scale);
+  const arenaX = width - 840;
+  const platformCount = Math.round(8 * scale);
   const platforms = [];
   const heights = [360, 300, 390, 320, 370, 290, 380, 330];
-  for (let i = 0; i < 8; i++) {
-    platforms.push({ x: 520 + i * 380, y: heights[i], w: 190 });
+  for (let i = 0; i < platformCount; i++) {
+    platforms.push({ x: 520 + i * ((arenaX - 700) / platformCount), y: heights[i % heights.length], w: 190 });
   }
+  const enemyCount = Math.round(diff.enemyCount * (scale > diff.lengthScale ? 1.8 : 1));
   const enemies = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < enemyCount; i++) {
     const kind = level.enemies[i % level.enemies.length];
     const onPlatform = i % 3 === 2;
-    const platform = platforms[Math.min(platforms.length - 1, Math.floor(i / 2))];
-    enemies.push({
-      kind,
-      x: onPlatform ? platform.x + 90 : 700 + i * 205,
-      y: onPlatform ? platform.y : WORLD.groundY,
-      homeX: onPlatform ? platform.x + 90 : 700 + i * 205,
-    });
+    const platform = platforms[i % platforms.length];
+    const x = onPlatform ? platform.x + 90 : 650 + (i * (arenaX - 900)) / Math.max(1, enemyCount - 1);
+    enemies.push({ kind, x, y: onPlatform ? platform.y : WORLD.groundY, homeX: x });
   }
   const pickupKinds = ["star", "power", "heart", "big", "star", "rapid", "heart", "power"];
-  const pickups = pickupKinds.map((kind, i) => {
+  const pickupCount = Math.round(pickupKinds.length * Math.min(2.2, scale));
+  const pickups = Array.from({ length: pickupCount }, (_, i) => {
     const platform = platforms[i % platforms.length];
     const onPlatform = i % 2 === 0;
     return {
-      kind,
-      x: onPlatform ? platform.x + 40 : 620 + i * 390,
+      kind: pickupKinds[i % pickupKinds.length],
+      x: onPlatform ? platform.x + 40 : 620 + (i * (arenaX - 900)) / Math.max(1, pickupCount - 1),
       y: onPlatform ? platform.y - 34 : WORLD.groundY - 40,
     };
   });
-  return { platforms, enemies, pickups };
+  return { platforms, enemies, pickups, width, arenaX };
 }
 
 export const PICKUPS = {

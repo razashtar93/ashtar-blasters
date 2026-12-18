@@ -1,4 +1,4 @@
-import { HEROES, LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS, bossHpFor } from "./config.js";
+import { HEROES, LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS, bossHpFor, MODES } from "./config.js";
 
 const W = 960, H = 540, GROUND = 470;
 const canvas = document.getElementById("game");
@@ -12,7 +12,7 @@ for (const name of ["bear", "smurf-biker", "space-ranger", "lion"]) {
   sprites[name] = img;
 }
 
-let selHero = HEROES[0], selLevel = LEVELS[0], selDiff = "medium";
+let selHero = HEROES[0], selLevel = LEVELS[0], selDiff = "medium", selMode = "regular";
 let game = null;
 const keys = new Set();
 const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false, aimX: 1, aimY: 0, aiming: false };
@@ -47,6 +47,15 @@ function buildMenu() {
     b.textContent = diff.label;
     b.onclick = () => { selDiff = key; buildMenu(); };
     diffsEl.appendChild(b);
+  }
+  const modesEl = document.getElementById("modes");
+  modesEl.innerHTML = "";
+  for (const [key, mode] of Object.entries(MODES)) {
+    const b = document.createElement("button");
+    b.className = "pill" + (key === selMode ? " sel" : "");
+    b.textContent = selDiff === "small" && key === "regular" ? mode.label + " (קטנים: תמיד מקוצר)" : mode.label;
+    b.onclick = () => { selMode = key; buildMenu(); };
+    modesEl.appendChild(b);
   }
 }
 buildMenu();
@@ -96,14 +105,14 @@ function makeEnemy(kind, x, y) {
   };
 }
 
-function startGame() {
+function startGame(carry = null) {
   const diff = DIFFICULTIES[selDiff];
-  const layout = buildLevelLayout(selLevel);
+  const layout = buildLevelLayout(selLevel, diff, selMode);
   game = {
     hero: selHero, level: selLevel, diff,
     x: 140, y: GROUND, vy: 0, jumps: 0, face: 1, camX: 0,
-    lives: diff.lives, score: 0, kills: 0, fireCd: 0, hurtCd: 0, shield: !!selHero.shield,
-    platforms: layout.platforms, pickups: layout.pickups.map(p => ({ ...p, taken: false })), powerUntil: {}, enemies: [], bubbles: [], particles: [],
+    lives: carry ? carry.lives : diff.lives, score: carry ? carry.score : 0, kills: 0, fireCd: 0, hurtCd: 0, shield: !!selHero.shield,
+    worldWidth: layout.width, arenaX: layout.arenaX, portal: null, platforms: layout.platforms, pickups: layout.pickups.map(p => ({ ...p, taken: false })), powerUntil: {}, enemies: [], bubbles: [], particles: [],
     boss: null, bossSpawned: false, sansa: null, sansaCd: 14,
     over: false, won: false, t: 0,
   };
@@ -120,7 +129,7 @@ function spawnEnemy(kind) {
 
 function spawnBoss() {
   game.bossSpawned = true;
-  game.boss = { x: WORLD.width - 260, y: GROUND, hp: bossHpFor(game.level, game.diff), maxHp: bossHpFor(game.level, game.diff), t: 0, throwCd: 1.6, summonCd: 5, attackCd: 2.2, charge: 0, chargeDir: -1 }; game.projectiles = [];
+  game.boss = { x: game.worldWidth - 260, y: GROUND, hp: bossHpFor(game.level, game.diff), maxHp: bossHpFor(game.level, game.diff), t: 0, throwCd: 1.6, summonCd: 5, attackCd: 2.2, charge: 0, chargeDir: -1 }; game.projectiles = [];
 }
 
 function burst(x, y, color = "#facc15") {
@@ -152,7 +161,7 @@ function update(dt) {
   game.crouch = (keys.has("ArrowDown") || touch.down) && game.vy === 0;
   if (left && !game.crouch) { game.x -= hero.speed * dt; game.face = -1; }
   if (right && !game.crouch) { game.x += hero.speed * dt; game.face = 1; }
-  game.x = Math.max(40, Math.min(WORLD.width - 40, game.x));
+  game.x = Math.max(40, Math.min(game.worldWidth - 40, game.x));
 
   if ((touch.jump || (keys.has("ArrowUp") && !keys.has(" "))) && !game.jumpHeld) {
     const maxJumps = hero.doubleJump ? 2 : 1;
@@ -172,8 +181,8 @@ function update(dt) {
   if (game.y >= GROUND) { game.y = GROUND; game.vy = 0; game.jumps = 0; }
   // Camera follows the player; it locks inside the boss arena.
   const camTarget = game.bossSpawned
-    ? WORLD.width - W
-    : Math.max(0, Math.min(WORLD.width - W, game.x - W * 0.38));
+    ? game.worldWidth - W
+    : Math.max(0, Math.min(game.worldWidth - W, game.x - W * 0.38));
   game.camX += (camTarget - game.camX) * Math.min(1, dt * 5);
 
   game.fireCd -= dt; game.hurtCd -= dt;
@@ -207,7 +216,16 @@ function update(dt) {
       burst(pk.x, pk.y, "#facc15");
     }
   }
-  if (!game.bossSpawned && game.x >= WORLD.bossArenaX) spawnBoss();
+  if (!game.bossSpawned && game.x >= game.arenaX) spawnBoss();
+  if (game.portal && Math.abs(game.x - game.portal.x) < 56) {
+    const idx = LEVELS.indexOf(game.level);
+    if (idx < LEVELS.length - 1) {
+      selLevel = LEVELS[idx + 1];
+      startGame({ lives: Math.min(6, game.lives + 1), score: game.score });
+      return;
+    }
+    game.won = true; stopMusic();
+  }
 
   // Sansa the caped dog always comes to help
   game.sansaCd -= dt;
@@ -229,7 +247,13 @@ function update(dt) {
       if (e.aggro) {
         const dir = Math.sign(game.x - e.x) || -1;
         if (dist > 44) e.x += dir * e.speed * dt;
-        if (e.kind === "space-ranger") e.y += Math.sign((game.y - 90) - e.y) * 90 * dt;
+        if (e.kind === "space-ranger") {
+          // Dive straight at the player and crash into them.
+          const dx = game.x - e.x, dy = (game.y - 36) - e.y;
+          const len = Math.hypot(dx, dy) || 1;
+          e.x += (dx / len) * 300 * dt;
+          e.y += (dy / len) * 300 * dt;
+        }
       } else {
         // Idle at home: bears dance, others patrol a little.
         e.x = e.homeX + Math.sin(game.t * 0.7 + e.wobble) * 26;
@@ -244,12 +268,12 @@ function update(dt) {
     const boss = game.boss;
     boss.t += dt;
     boss.throwCd -= dt; boss.summonCd -= dt; boss.attackCd -= dt;
-    const homeX = WORLD.width - 260;
+    const homeX = game.worldWidth - 260;
     if (boss.charge > 0) {
       // Eitan charges across the arena on the motorcycle.
       boss.charge -= dt;
       boss.x += boss.chargeDir * 620 * dt;
-      if (boss.x < WORLD.bossArenaX + 90) boss.chargeDir = 1;
+      if (boss.x < game.arenaX + 90) boss.chargeDir = 1;
       if (boss.x > homeX + 60) { boss.charge = 0; boss.x = homeX; }
       boss.y = GROUND;
     } else {
@@ -303,8 +327,14 @@ function update(dt) {
       }
     }
     if (game.boss && Math.abs(b.x - game.boss.x) < 66 && Math.abs(b.y - (game.boss.y - 80)) < 96) {
-      game.boss.hp -= 1; b.dead = true; burst(b.x, b.y, "#fda4af");
-      if (game.boss.hp <= 0) { game.won = true; game.score += 500; burst(game.boss.x, game.boss.y - 80); stopMusic(); }
+      b.dead = true; burst(b.x, b.y, "#fda4af");
+      if (game.t >= (game.bossHitCd || 0)) { game.boss.hp -= 1; game.bossHitCd = game.t + 0.09; }
+      if (game.boss.hp <= 0 && !game.portal) {
+        game.score += 500; burst(game.boss.x, game.boss.y - 80);
+        game.portal = { x: game.worldWidth - 220, y: GROUND };
+        game.boss = null;
+        game.pickupMsg = { text: "🚪 ניצחתם! היכנסו לפתח לשלב הבא", until: game.t + 3 };
+      }
     }
   }
   game.bubbles = game.bubbles.filter(b => !b.dead && b.x > game.camX - 60 && b.x < game.camX + W + 60);
@@ -373,7 +403,7 @@ function draw() {
     ctx.fillStyle = "#f59e0b"; ctx.fillRect(px, pf.y, pf.w, 6);
   }
   // Boss arena marker
-  const arenaX = WORLD.bossArenaX - camX;
+  const arenaX = game.arenaX - camX;
   if (arenaX > -40 && arenaX < W + 40 && !game.bossSpawned) {
     ctx.font = "40px serif"; ctx.textAlign = "center";
     ctx.fillText("⚠️", arenaX + 60, GROUND - 130);
@@ -421,6 +451,18 @@ function draw() {
     ctx.fillText(`${game.level.bossName} · ${game.level.bossTitle}`, W / 2, 92);
   }
 
+  if (game.portal) {
+    const portalX = game.portal.x - camX;
+    ctx.save(); ctx.translate(portalX, GROUND - 84);
+    ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.ellipse(0, 0, 42, 84, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "rgba(34,211,238,.28)";
+    ctx.beginPath(); ctx.ellipse(0, 0, 36, 78, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "34px serif"; ctx.textAlign = "center"; ctx.fillText("✨", 0, 12);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 16px system-ui";
+    ctx.fillText("לשלב הבא", 0, -100);
+    ctx.restore();
+  }
   const px = game.x - camX;
   if (game.hurtCd <= 0 || Math.floor(game.t * 12) % 2 === 0)
     drawTemplate(px, game.y, game.hero.color, game.hero.name, game.crouch ? 0.5 : 0.74, "🦸");
@@ -456,7 +498,7 @@ function draw() {
   }
   if (!game.bossSpawned) {
     // Progress bar toward the boss
-    const prog = Math.min(1, game.x / WORLD.bossArenaX);
+    const prog = Math.min(1, game.x / game.arenaX);
     ctx.fillStyle = "#000a"; ctx.fillRect(W / 2 - 180, H - 30, 360, 14);
     ctx.fillStyle = "#22c55e"; ctx.fillRect(W / 2 - 177, H - 27, 354 * prog, 8);
     ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "bold 15px system-ui";

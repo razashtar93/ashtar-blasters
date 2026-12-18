@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LEVELS, WORLD, DIFFICULTIES, buildLevelLayout } from "../src/config.js";
+import { LEVELS, WORLD, buildLevelLayout, DIFFICULTIES, MODES, modeScaleFor } from "../src/config.js";
 
 const js = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 
@@ -13,11 +13,11 @@ test("world is a long scrolling level with a boss arena at the end", () => {
 
 test("every level layout has platforms and enemies spread along the way", () => {
   for (const level of LEVELS) {
-    const { platforms, enemies } = buildLevelLayout(level);
+    const { platforms, enemies, arenaX } = buildLevelLayout(level);
     assert.ok(platforms.length >= 6);
     assert.ok(enemies.length >= 10);
     for (const e of enemies) {
-      assert.ok(e.x > 400 && e.x < WORLD.bossArenaX, `enemy at ${e.x}`);
+      assert.ok(e.x > 400 && e.x < arenaX + 200, `enemy at ${e.x}`);
       assert.ok(level.enemies.includes(e.kind));
     }
     const xs = enemies.map(e => e.x);
@@ -27,8 +27,8 @@ test("every level layout has platforms and enemies spread along the way", () => 
 
 test("camera follows player and locks in boss arena", () => {
   assert.match(js, /camX/);
-  assert.match(js, /bossSpawned\s*\n?\s*\? WORLD\.width - W/);
-  assert.match(js, /game\.x >= WORLD\.bossArenaX/);
+  assert.match(js, /bossSpawned\s*\n?\s*\? game\.worldWidth - W/);
+  assert.match(js, /game\.x >= game\.arenaX/);
 });
 
 test("enemies idle at home and aggro only when player is close", () => {
@@ -80,4 +80,28 @@ test("on small the boss cannot take hearts, and Sansa reaches ground enemies", (
   assert.match(js, /game\.sansa\.y = 400 \+ Math\.sin/);
   // The reverse-controls message must not claim controls flipped on small.
   assert.match(js, /רז ניסה לשנות את החוקים/);
+});
+
+test("harder difficulties are longer with many more enemies, plus legendary", () => {
+  const counts = Object.values(DIFFICULTIES).map(d => buildLevelLayout(LEVELS[0], d, "short"));
+  for (let i = 1; i < counts.length; i++) {
+    assert.ok(counts[i].enemies.length > counts[i - 1].enemies.length);
+    assert.ok(counts[i].width > counts[i - 1].width);
+  }
+  assert.ok(DIFFICULTIES.legendary.bossHpScale > 1);
+});
+
+test("regular mode is about 3x short, small kids always short", () => {
+  const short = buildLevelLayout(LEVELS[0], DIFFICULTIES.big, "short");
+  const regular = buildLevelLayout(LEVELS[0], DIFFICULTIES.big, "regular");
+  assert.ok(regular.width >= short.width * 2.8);
+  assert.equal(modeScaleFor("small", "regular"), 1);
+  assert.equal(MODES.regular.lengthScale, 3);
+});
+
+test("buzz rangers dive at the player and portal leads to next level", () => {
+  assert.match(js, /Dive straight at the player/);
+  assert.match(js, /game\.portal/);
+  assert.match(js, /selLevel = LEVELS\[idx \+ 1\]/);
+  assert.match(js, /bossHitCd/);
 });
