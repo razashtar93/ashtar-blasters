@@ -17,6 +17,13 @@ let game = null;
 const keys = new Set();
 const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false, dash: false, aimX: 1, aimY: 0, aiming: false };
 
+// ---------- saved progress & best scores (localStorage) ----------
+const save = {
+  best: Number(localStorage.getItem("ab-best") || 0),
+  unlocked: Number(localStorage.getItem("ab-unlocked") || 0), // furthest level index reached
+  wins: Number(localStorage.getItem("ab-wins") || 0),
+};
+
 // ---------- menu ----------
 function buildMenu() {
   const heroesEl = document.getElementById("heroes");
@@ -170,12 +177,6 @@ function startMusic(level) {
 }
 function stopMusic() { if (musicTimer) clearInterval(musicTimer); musicTimer = null; }
 
-// ---------- saved progress & best scores (localStorage) ----------
-const save = {
-  best: Number(localStorage.getItem("ab-best") || 0),
-  unlocked: Number(localStorage.getItem("ab-unlocked") || 0), // furthest level index reached
-  wins: Number(localStorage.getItem("ab-wins") || 0),
-};
 function recordResult() {
   game.newRecord = game.score > save.best;
   if (game.newRecord) { save.best = game.score; localStorage.setItem("ab-best", save.best); }
@@ -272,7 +273,14 @@ function hurtPlayer(source = "enemy") {
 }
 
 function update(dt) {
-  if (!game || game.over || game.won) return;
+  if (!game) return;
+  if (game.won && game.confetti) {
+    for (const c of game.confetti) {
+      c.y += c.vy * dt; c.x += c.vx * dt; c.rot += dt * 3;
+      if (c.y > H + 20) { c.y = -20; c.x = Math.random() * W; }
+    }
+  }
+  if (game.over || game.won) return;
   game.t += dt;
   const hero = game.hero;
   let left = keys.has("ArrowLeft") || touch.left;

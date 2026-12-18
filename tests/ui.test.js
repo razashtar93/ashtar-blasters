@@ -98,3 +98,14 @@ test("progress, best score and confetti victory screen are saved/shown", () => {
   assert.match(js, /spawnConfetti/);
   assert.match(js, /שיא חדש/);
 });
+
+test("saved progress is initialized before the menu first reads it", () => {
+  // Regression: buildMenu() reads save.best, so const save must be
+  // initialized before the first buildMenu() call or the whole
+  // script dies with a TDZ ReferenceError and Play never works.
+  assert.ok(js.indexOf("const save =") < js.indexOf("\nbuildMenu();"));
+});
+
+test("victory confetti actually falls", () => {
+  assert.match(js, /game\.won && game\.confetti[\s\S]*?c\.y \+= c\.vy \* dt/);
+});
