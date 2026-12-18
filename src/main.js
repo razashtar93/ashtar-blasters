@@ -86,14 +86,36 @@ document.getElementById("fsBtn").onclick = async () => {
 };
 
 // ---------- audio: tiny original chiptune loop + synth sound effects ----------
-let muted = false;
-document.getElementById("muteBtn").onclick = e => {
-  muted = !muted;
-  e.currentTarget.textContent = muted ? "🔇" : "🔊";
-  if (muted) stopMusic(); else if (game && !game.over && !game.won) startMusic(game.level);
+const settings = {
+  sound: localStorage.getItem("ab-sound") !== "off",
+  music: localStorage.getItem("ab-music") !== "off",
+  vibrate: localStorage.getItem("ab-vibrate") !== "off",
 };
+function saveSetting(key, value) { localStorage.setItem("ab-" + key, value ? "on" : "off"); }
+function refreshSettings() {
+  document.getElementById("setSound").textContent = settings.sound ? "🔊 אפקטים: פועל" : "🔇 אפקטים: כבוי";
+  document.getElementById("setMusic").textContent = settings.music ? "🎵 מוזיקה: פועל" : "🎵 מוזיקה: כבוי";
+  document.getElementById("setVibrate").textContent = settings.vibrate ? "📳 רטט: פועל" : "📳 רטט: כבוי";
+}
+document.getElementById("settingsBtn").onclick = () => {
+  const panel = document.getElementById("settings");
+  panel.style.display = panel.style.display === "none" ? "block" : "none";
+  refreshSettings();
+};
+document.getElementById("setSound").onclick = () => { settings.sound = !settings.sound; saveSetting("sound", settings.sound); refreshSettings(); if (settings.sound) sfx("pickup"); };
+document.getElementById("setMusic").onclick = () => { settings.music = !settings.music; saveSetting("music", settings.music); refreshSettings(); if (!settings.music) stopMusic(); };
+document.getElementById("setVibrate").onclick = () => { settings.vibrate = !settings.vibrate; saveSetting("vibrate", settings.vibrate); refreshSettings(); };
+// iOS: AudioContext starts suspended until a real user gesture resumes it.
+function unlockAudio() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch { /* no audio */ }
+}
+window.addEventListener("pointerdown", unlockAudio);
+window.addEventListener("touchend", unlockAudio);
 function sfx(kind) {
-  if (muted) return;
+  if (!settings.sound) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const notes = {
@@ -117,6 +139,8 @@ function sfx(kind) {
 let audioCtx = null, musicTimer = null, noteIdx = 0;
 function startMusic(level) {
   stopMusic();
+  if (!settings.music) return;
+  unlockAudio();
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const playNote = () => {
@@ -207,7 +231,7 @@ function hurtPlayer(source = "enemy") {
   if (game.shield) { game.shield = false; game.hurtCd = 1.2; burst(game.x, game.y - 50, "#a78bfa"); return; }
   if (!game.hero.noLose) game.lives -= damage;
   game.hurtCd = 1.2;
-  burst(game.x, game.y - 50, "#f87171"); sfx("hurt");
+  burst(game.x, game.y - 50, "#f87171"); sfx("hurt"); if (settings.vibrate && navigator.vibrate) navigator.vibrate(60);
   if (game.lives <= 0) { game.over = true; stopMusic(); }
 }
 

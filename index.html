@@ -88,8 +88,8 @@
         <button id="btnDash" aria-label="זינוק">💨</button>
       </div>
     </div>
-    <button id="muteBtn" aria-label="סאונד">🔊</button><button id="sansaBtn" style="display:none" aria-label="קראו לסאנסה">🐶</button><div id="sansaMeter" style="display:none"><div id="sansaFill"></div></div>
-    <div id="version">גרסה 1.9.1</div>
+    <button id="sansaBtn" style="display:none" aria-label="קראו לסאנסה">🐶</button><div id="sansaMeter" style="display:none"><div id="sansaFill"></div></div>
+    <div id="version">גרסה 1.10.0</div>
     <div id="menu">
       <h2>בחרו גיבור</h2>
       <div class="grid" id="heroes"></div>
@@ -99,14 +99,28 @@
       <div class="row" id="diffs"></div>
       <h2>אורך משחק</h2>
       <div class="row" id="modes"></div>
+      <div id="settings" style="display:none">
+        <h2>⚙️ הגדרות</h2>
+        <div class="row">
+          <button class="pill" id="setSound">🔊 אפקטים: פועל</button>
+          <button class="pill" id="setMusic">🎵 מוזיקה: פועל</button>
+          <button class="pill" id="setVibrate">📳 רטט: פועל</button>
+        </div>
+        <p style="font-size:14px;line-height:1.7;margin:6px 0">
+          איך משחקים: חצים בצד ימין לזוז, לקפוץ ולהתכופף, 💨 זינוק להתחמקות.<br>
+          הסטיק בצד שמאל מכוון ויורה בועות. כפתור סאנסה 🐶 מתמלא מפגיעות.<br>
+          מתכופפים מתחת לאופנוע של איתן, קופצים מעל גל האקורד של אוהד.
+        </p>
+      </div>
       <div id="playBar">
         <button id="play">▶ שחקו</button>
         <button id="fsBtn">⛶ מסך מלא</button>
+        <button id="settingsBtn">⚙️ הגדרות</button>
       </div>
     </div>
   </div>
   <p id="hint">במחשב: חצים לתנועה, למעלה/למטה לכוון, רווח לירי. בטלפון: כפתורי הבועות על המסך, ומומלץ מסך מלא לרוחב.</p>
 </div>
-<script type="module" src="./src/main.js?v=1.9.1"></script>
+<script type="module" src="./src/main.js?v=1.10.0"></script>
 </body>
 </html>

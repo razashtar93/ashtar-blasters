@@ -78,8 +78,10 @@ test("Sansa button with meter exists and summons her when full", () => {
   assert.match(js, /summonSansa/);
 });
 
-test("sound effects and mute button exist", () => {
-  assert.ok(html.includes('id="muteBtn"'));
+test("sound effects and settings panel exist", () => {
+  assert.ok(html.includes('id="settingsBtn"'));
+  assert.ok(!html.includes('id="muteBtn"')); // no in-game sound button hiding the game
+  assert.match(js, /unlockAudio/); // iOS audio unlock on gesture
   assert.match(js, /function sfx/);
   for (const kind of ["shoot", "hit", "pickup", "hurt", "jump", "dash", "win"])
     assert.ok(js.includes(`sfx("${kind}")`), kind);
