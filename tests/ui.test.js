@@ -47,3 +47,7 @@ test("sprite assets referenced by the game exist on disk", () => {
   for (const name of ["bear", "smurf-biker", "space-ranger", "lion"])
     assert.ok(existsSync(new URL(`../assets/${name}.png`, import.meta.url)), name);
 });
+
+test("aim stick is on the left, movement arrows on the right", () => {
+  assert.ok(html.indexOf('id="aimCtl"') < html.indexOf('id="moveCtl"'));
+});
