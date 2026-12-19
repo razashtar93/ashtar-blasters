@@ -188,7 +188,7 @@ function sfx(kind) {
     const notes = {
       shoot: [660, 0.06, "sine"], hit: [220, 0.08, "square"], pickup: [880, 0.12, "sine"],
       hurt: [140, 0.18, "sawtooth"], jump: [440, 0.1, "sine"], dash: [990, 0.08, "triangle"],
-      warn: [196, 0.25, "square"], bark: [320, 0.12, "square"], sansa: [523, 0.14, "triangle"], win: [784, 0.35, "triangle"],
+      warn: [196, 0.25, "square"], bark: [520, 0.16, "sawtooth"], sansa: [523, 0.14, "triangle"], win: [784, 0.35, "triangle"],
     }[kind];
     if (!notes) return;
     const [freq, dur, type] = notes;
@@ -511,7 +511,7 @@ function update(dt) {
   game.sansaTimer -= dt;
   if (!game.sansa && game.sansaTimer <= 0) {
     game.sansaTimer = 16 + Math.random() * 16;
-    summonSansa(); sfx("bark");
+    summonSansa(); sfx("bark"); setTimeout(() => sfx("bark"), 190); setTimeout(() => sfx("bark"), 380);
     game.pickupMsg = { text: "🐶 סאנסה מתרסקת על האויבים!", until: game.t + 1.6 };
   }
   if (!game.sansa && game.lives === 1 && !game.sansaRescueUsed && !game.hero.noLose) {
