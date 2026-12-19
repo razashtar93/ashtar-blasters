@@ -17,7 +17,8 @@ let game = null;
 const keys = new Set();
 const touch = { left: false, right: false, jump: false, fire: false, up: false, down: false, dash: false, aimX: 1, aimY: 0, aiming: false };
 
-const CONSOLES = ["💻", "🎮", "🕹️", "🖥️", "⌨️", "🎧", "📱"];
+const CONSOLES = ["💻", "🎮", "🕹️", "🖥️", "⌨️", "🎧", "📱"]; // Raz only
+const BIKE_GEAR = ["🛞", "🪖", "🔧", "⛽", "🧤"]; // Eitan only
 // ---------- saved progress & best scores (localStorage) ----------
 const save = {
   best: Number(localStorage.getItem("ab-best") || 0),
@@ -49,19 +50,19 @@ function buildMenu() {
   if (save.unlocked > 0 && save.unlocked < LEVELS.length) {
     const cont = document.createElement("button");
     cont.className = "pill";
-    cont.textContent = `⏩ המשיכו מ${LEVELS[save.unlocked].bossName}`;
+    cont.textContent = `⏩ המשיכו מ${relationName(selHero, LEVELS[save.unlocked])}`;
     cont.onclick = () => { selCampaign = true; selLevel = LEVELS[save.unlocked]; buildMenu(); };
     levelsEl.appendChild(cont);
   }
   const campaignBtn = document.createElement("button");
   campaignBtn.className = "pill" + (selCampaign ? " sel" : "");
-  campaignBtn.textContent = "🎮 משחק מלא: אוהד ← איתן ← רז";
+  campaignBtn.textContent = `🎮 משחק מלא: ${LEVELS.map(l => relationName(selHero, l)).join(" ← ")}`;
   campaignBtn.onclick = () => { selCampaign = true; selLevel = LEVELS[0]; buildMenu(); };
   levelsEl.appendChild(campaignBtn);
   LEVELS.forEach((level, i) => {
     const b = document.createElement("button");
     b.className = "pill" + (!selCampaign && level === selLevel ? " sel" : "");
-    b.textContent = `רק שלב ${i + 1}: ${level.bossName}`;
+    b.textContent = `רק שלב ${i + 1}: ${relationName(selHero, level)}`;
     b.onclick = () => { selCampaign = false; selLevel = level; buildMenu(); };
     levelsEl.appendChild(b);
   });
@@ -454,7 +455,8 @@ function update(dt) {
       game.projectiles.push({ kind: "note", x: game.x + (Math.random() - 0.5) * 300, y: 40, vx: -30, vy: 0, warnUntil: game.t + 0.55 });
     } else if (game.level.id !== "ohad" && boss.throwCd <= 0) {
       boss.throwCd = 1.9;
-      game.enemies.push({ kind: "toy", emoji: CONSOLES[Math.floor(Math.random() * CONSOLES.length)], x: boss.x - 50, y: boss.y - 120, hp: 1, speed: 260, wobble: 0, vy: -160 });
+      const thrown = game.level.id === "eitan" ? BIKE_GEAR : CONSOLES;
+      game.enemies.push({ kind: "toy", emoji: thrown[Math.floor(Math.random() * thrown.length)], x: boss.x - 50, y: boss.y - 120, hp: 1, speed: 260, wobble: 0, vy: -160 });
     }
     if (boss.summonCd <= 0 && boss.hp < boss.maxHp * 0.6) {
       boss.summonCd = 6;
@@ -605,11 +607,11 @@ function draw() {
       ctx.font = "92px serif"; ctx.textAlign = "center";
       ctx.fillText("🏍️", game.boss.x - camX, game.boss.y + 16);
     }
-    drawTemplate(game.boss.x - camX, game.boss.y - (game.level.id === "eitan" ? 34 : 0), game.level.bossColor, game.level.bossName, 1.35, game.level.id === "eitan" ? "🪖" : "😈");
+    drawTemplate(game.boss.x - camX, game.boss.y - (game.level.id === "eitan" ? 34 : 0), game.level.bossColor, relationName(game.hero, game.level), 1.35, game.level.id === "eitan" ? "🪖" : "😈");
     ctx.fillStyle = "#000a"; ctx.fillRect(W / 2 - 220, 48, 440, 20);
     ctx.fillStyle = "#ef4444"; ctx.fillRect(W / 2 - 216, 52, 432 * Math.max(0, game.boss.hp / game.boss.maxHp), 12);
     ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(`${game.level.bossName} · ${game.level.bossTitle}`, W / 2, 92);
+    ctx.fillText(`${relationName(game.hero, game.level)} · ${game.level.bossTitle}`, W / 2, 92);
   }
 
   if (game.portal) {

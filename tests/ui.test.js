@@ -116,3 +116,10 @@ test("settings is a popup modal with close X; Raz throws consoles", () => {
   assert.match(js, /CONSOLES/);
   assert.ok(js.includes("🎮") && js.includes("💻"));
 });
+
+test("only Raz throws consoles; Eitan throws bike gear, bosses named by relation", () => {
+  assert.match(js, /BIKE_GEAR/);
+  assert.match(js, /game\.level\.id === "eitan" \? BIKE_GEAR : CONSOLES/);
+  assert.ok(!js.includes("level.bossName}"), "menu/HUD must use relationName, not bossName");
+  assert.match(js, /relationName\(game\.hero, game\.level\)/);
+});
