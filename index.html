@@ -60,7 +60,7 @@
   #moveKnob, #aimKnob { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:2px solid rgba(255,255,255,.7); background:rgba(56,189,248,.4); display:grid; place-items:center; font-size:27px; pointer-events:none; }
    #version { position:fixed; bottom:6px; left:10px; z-index:65; pointer-events:none; font-size:12px; opacity:.65; }
   #muteBtn { position:absolute; top:10px; inset-inline-end:10px; z-index:6; width:48px; height:48px; border-radius:50%; border:2px solid rgba(255,255,255,.6); background:rgba(0,0,0,.35); font-size:22px; touch-action:none; }
-  #sansaBtn { position:absolute; top:10px; inset-inline-start:10px; z-index:6; width:74px; height:74px; border-radius:50%; border:3px solid rgba(255,255,255,.6); background:rgba(220,38,38,.25); color:#fff; font-size:32px; touch-action:none; }
+  #sansaBtn { position:absolute; top:64px; inset-inline-start:10px; z-index:6; width:74px; height:74px; border-radius:50%; border:3px solid rgba(255,255,255,.6); background:rgba(220,38,38,.25); color:#fff; font-size:32px; touch-action:none; }
   #sansaBtn.ready { background:rgba(220,38,38,.75); animation:pulse 0.8s infinite alternate; }
   @keyframes pulse { from { transform:scale(1); } to { transform:scale(1.12); } }
   #sansaMeter { position:absolute; top:90px; inset-inline-start:14px; z-index:6; width:66px; height:10px; border-radius:6px; background:rgba(0,0,0,.55); overflow:hidden; }
@@ -104,7 +104,7 @@
       </div>
     </div>
     <button id="sansaBtn" style="display:none" aria-label="גשם כדורים">⚽</button>
-    <div id="version">גרסה 1.16.0</div>
+    <div id="version">גרסה 1.16.1</div>
       <div id="settingsModal" style="display:none"><div id="settingsCard">
         <button id="settingsClose" aria-label="סגור">✕</button>
         <h2>⚙️ הגדרות</h2>
@@ -124,8 +124,8 @@
           <button class="pill" id="devSansa">🐶 מד סאנסה מלא</button>
         </div>
         <p style="font-size:14px;line-height:1.7;margin:6px 0">
-          איך משחקים: חצים בצד ימין לזוז, לקפוץ ולהתכופף, 💨 זינוק להתחמקות.<br>
-          הסטיק בצד שמאל מכוון ויורה בועות. כפתור סאנסה 🐶 מתמלא מפגיעות.<br>
+          איך משחקים: עיגול תנועה משמאל, למעלה קפיצה 🦘, עיגול ירי מימין.<br>
+          הסטיק בצד ימין מכוון ויורה בועות. כשהמד הנסתר מלא מופיע כפתור ⚽ לגשם כדורים, וסאנסה מגיעה לבד.<br>
           מתכופפים מתחת לאופנוע של איתן, קופצים מעל גל האקורד של אוהד.<br>למסך מלא אמיתי באייפון: שיתוף ← הוספה למסך הבית, ואז פותחים מהאייקון.
         </p>
       </div></div></div>
@@ -148,6 +148,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="./src/main.js?v=1.16.0"></script>
+<script type="module" src="./src/main.js?v=1.16.1"></script>
 </body>
 </html>
