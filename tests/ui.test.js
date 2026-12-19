@@ -196,3 +196,9 @@ test("ball rain can finish a boss; kangaroo jump marker is high-contrast", () =>
   // Dev shortcut is named for what it fills now: the hidden ball meter.
   assert.ok(html.includes("⚽ מד כדורים מלא"));
 });
+
+test("rich per-level music with lead, bass and drums", () => {
+  assert.match(js, /const MUSIC/);
+  assert.match(js, /ohad:/);
+  assert.match(js, /eitan:/);
+});

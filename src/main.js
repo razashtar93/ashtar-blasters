@@ -204,24 +204,45 @@ function sfx(kind) {
   } catch { /* no audio */ }
 }
 let audioCtx = null, musicTimer = null, noteIdx = 0;
+// Rich per-level music: lead melody + bass line + kick/hat drums, all
+// synthesized. Each level has its own tempo, wave and pattern.
+const MUSIC = {
+  ohad: { tempo: 215, wave: "sawtooth",
+    lead: [330, 0, 392, 494, 587, 0, 494, 392, 330, 0, 392, 494, 440, 392, 330, 0],
+    bass: [82, 82, 98, 82, 110, 110, 98, 82] },
+  eitan: { tempo: 165, wave: "square",
+    lead: [392, 494, 587, 494, 659, 587, 494, 392, 440, 494, 587, 784, 659, 587, 494, 0],
+    bass: [98, 98, 98, 123, 98, 98, 147, 123] },
+};
+function tone(freq, dur, type, vol, slideTo) {
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
 function startMusic(level) {
   stopMusic();
   if (!settings.music) return;
   unlockAudio();
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const playNote = () => {
-      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-      osc.type = "square";
-      osc.frequency.value = level.music[noteIdx++ % level.music.length];
-      gain.gain.setValueAtTime(0.09, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
-      osc.connect(gain).connect(audioCtx.destination);
-      osc.start(); osc.stop(audioCtx.currentTime + 0.24);
-    };
     if (level.id === "raz") { startEpicMusic(); return; }
-    playNote();
-    musicTimer = setInterval(playNote, 240);
+    const song = MUSIC[level.id] || MUSIC.ohad;
+    let step = 0;
+    const tick = () => {
+      const leadNote = song.lead[step % song.lead.length];
+      if (leadNote) tone(leadNote, 0.19, song.wave, 0.045);
+      if (step % 2 === 0) tone(song.bass[(step / 2) % song.bass.length | 0], 0.2, "triangle", 0.11);
+      if (step % 4 === 0) tone(150, 0.13, "sine", 0.13, 45); // kick
+      if (step % 4 === 2) tone(6000, 0.04, "square", 0.012); // hat
+      step++;
+    };
+    tick();
+    musicTimer = setInterval(tick, song.tempo);
   } catch { /* no audio, game still works */ }
 }
 // Original epic violin-metal for the final boss: fast minor arpeggio lead
