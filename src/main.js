@@ -759,7 +759,7 @@ function draw() {
   }
 
   if (game.over || game.won) {
-    ctx.fillStyle = "rgba(8,6,30,.78)"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(8,6,30,.94)"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#fff"; ctx.textAlign = "center";
     ctx.font = "bold 46px system-ui";
     ctx.fillText(game.won
