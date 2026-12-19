@@ -152,5 +152,5 @@ test("touch controls hide on win/lose score screen", () => {
 
 test("title lives inside opaque menu, not behind it", () => {
   assert.match(html, /background:rgb\(10,6,35\)/);
-  assert.ok(html.indexOf('id="menu"') < html.indexOf("אשתר בלסטרס"));
+  assert.ok(html.indexOf('id="menu"') < html.indexOf("<h1"));
 });
