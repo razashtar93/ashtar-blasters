@@ -332,6 +332,11 @@ function hurtPlayer(source = "enemy") {
 
 function update(dt) {
   if (!game) return;
+  if (game.won || game.over) {
+    document.getElementById("controls").style.display = "none";
+    document.getElementById("sansaBtn").style.display = "none";
+    document.getElementById("sansaMeter").style.display = "none";
+  }
   if (game.won && game.confetti) {
     for (const c of game.confetti) {
       c.y += c.vy * dt; c.x += c.vx * dt; c.rot += dt * 3;
