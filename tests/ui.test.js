@@ -123,3 +123,8 @@ test("only Raz throws consoles; Eitan throws bike gear, bosses named by relation
   assert.ok(!js.includes("level.bossName}"), "menu/HUD must use relationName, not bossName");
   assert.match(js, /relationName\(game\.hero, game\.level\)/);
 });
+
+test("final boss gets original epic violin-metal music", () => {
+  assert.match(js, /startEpicMusic/);
+  assert.match(js, /level\.id === "raz"/);
+});

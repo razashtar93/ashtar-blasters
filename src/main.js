@@ -178,9 +178,54 @@ function startMusic(level) {
       osc.connect(gain).connect(audioCtx.destination);
       osc.start(); osc.stop(audioCtx.currentTime + 0.24);
     };
+    if (level.id === "raz") { startEpicMusic(); return; }
     playNote();
     musicTimer = setInterval(playNote, 240);
   } catch { /* no audio, game still works */ }
+}
+// Original epic violin-metal for the final boss: fast minor arpeggio lead
+// with vibrato over palm-muted chugs and a driving kick/hat pattern.
+function startEpicMusic() {
+  const lead = [440, 523, 659, 880, 784, 659, 523, 659, 440, 523, 659, 1047, 880, 784, 659, 587];
+  const chug = [110, 110, 110, 131, 110, 110, 98, 98];
+  let step = 0;
+  const tick = () => {
+    const t = audioCtx.currentTime;
+    // violin-ish lead: sawtooth + vibrato, lowpassed
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), filter = audioCtx.createBiquadFilter();
+    osc.type = "sawtooth";
+    osc.frequency.value = lead[step % lead.length];
+    const vib = audioCtx.createOscillator(), vibGain = audioCtx.createGain();
+    vib.frequency.value = 6; vibGain.gain.value = 6;
+    vib.connect(vibGain).connect(osc.frequency);
+    filter.type = "lowpass"; filter.frequency.value = 2600;
+    gain.gain.setValueAtTime(0.028, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(filter).connect(gain).connect(audioCtx.destination);
+    osc.start(t); vib.start(t); osc.stop(t + 0.17); vib.stop(t + 0.17);
+    // palm-muted guitar chug every other step
+    if (step % 2 === 0) {
+      const g = audioCtx.createOscillator(), gg = audioCtx.createGain();
+      g.type = "square"; g.frequency.value = chug[(step / 2) % chug.length | 0];
+      gg.gain.setValueAtTime(0.05, t);
+      gg.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      g.connect(gg).connect(audioCtx.destination);
+      g.start(t); g.stop(t + 0.1);
+    }
+    // kick on quarters, hat offbeat (noise burst)
+    if (step % 4 === 0) {
+      const k = audioCtx.createOscillator(), kg = audioCtx.createGain();
+      k.frequency.setValueAtTime(150, t);
+      k.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      kg.gain.setValueAtTime(0.12, t);
+      kg.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      k.connect(kg).connect(audioCtx.destination);
+      k.start(t); k.stop(t + 0.14);
+    }
+    step++;
+  };
+  tick();
+  musicTimer = setInterval(tick, 150);
 }
 function stopMusic() { if (musicTimer) clearInterval(musicTimer); musicTimer = null; }
 
