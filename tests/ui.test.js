@@ -128,3 +128,8 @@ test("final boss gets original epic violin-metal music", () => {
   assert.match(js, /startEpicMusic/);
   assert.match(js, /level\.id === "raz"/);
 });
+
+test("how-to-play hint does not overlay the menu (it lives in settings)", () => {
+  assert.ok(!html.includes('id="hint"'));
+  assert.ok(html.includes("איך משחקים"));
+});
