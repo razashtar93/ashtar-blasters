@@ -144,12 +144,16 @@ function unlockAudio() {
   } catch { /* no audio */ }
 }
 let devGod = false;
+let devSansaPending = false; // settings are only reachable from the menu, before a game exists
 document.getElementById("devToggle").onclick = () => {
   const panel = document.getElementById("devPanel");
   panel.style.display = panel.style.display === "none" ? "flex" : "none";
 };
-document.getElementById("devUnlock").onclick = () => {
-  save.unlocked = LEVELS.length; localStorage.setItem("ab-unlocked", save.unlocked);
+document.getElementById("devUnlock").onclick = e => {
+  // Point "continue" at the final boss so the unlock is visible in the menu;
+  // LEVELS.length would hide the continue button entirely.
+  save.unlocked = LEVELS.length - 1; localStorage.setItem("ab-unlocked", save.unlocked);
+  e.currentTarget.textContent = "🔓 הכול פתוח ✓";
   buildMenu();
 };
 document.getElementById("devBoss").onclick = () => {
@@ -160,18 +164,21 @@ document.getElementById("devBoss").onclick = () => {
 document.getElementById("devWin").onclick = () => {
   document.getElementById("settingsModal").style.display = "none";
   document.getElementById("play").click();
-  if (game) { game.score = 1234; game.won = true; spawnConfetti(); }
+  if (game) { game.score = 1234; game.won = true; stopMusic(); spawnConfetti(); }
 };
 document.getElementById("devLose").onclick = () => {
   document.getElementById("settingsModal").style.display = "none";
   document.getElementById("play").click();
-  if (game) { game.score = 555; game.over = true; }
+  if (game) { game.score = 555; game.over = true; stopMusic(); }
 };
 document.getElementById("devGod").onclick = e => {
   devGod = !devGod;
   e.currentTarget.textContent = devGod ? "🛡️ חסינות: פועל" : "🛡️ חסינות";
 };
-document.getElementById("devSansa").onclick = () => { if (game) game.sansaMeter = 100; };
+document.getElementById("devSansa").onclick = e => {
+  if (game) { game.sansaMeter = 100; updateSansaButton(); }
+  else { devSansaPending = true; e.currentTarget.textContent = "🐶 מד סאנסה: מלא במשחק הבא ✓"; }
+};
 document.getElementById("testSound").onclick = () => { unlockAudio(); sfx("win"); };
 window.addEventListener("pointerdown", unlockAudio);
 window.addEventListener("touchend", unlockAudio);
@@ -292,10 +299,11 @@ function startGame(carry = null) {
     x: 140, y: GROUND, vy: 0, jumps: 0, face: 1, camX: 0,
     lives: carry ? carry.lives : diff.lives, score: carry ? carry.score : 0, kills: 0, fireCd: 0, hurtCd: 0, shield: !!selHero.shield,
     worldWidth: layout.width, arenaX: layout.arenaX, portal: null, platforms: layout.platforms, pickups: layout.pickups.map(p => ({ ...p, taken: false })), powerUntil: {}, enemies: [], bubbles: [], particles: [],
-    boss: null, bossSpawned: false, sansa: null, sansaMeter: 35, sansaRescueUsed: false,
+    boss: null, bossSpawned: false, sansa: null, sansaMeter: devSansaPending ? 100 : 35, sansaRescueUsed: false,
     over: false, won: false, t: 0,
   };
   game.enemies = layout.enemies.map(e => makeEnemy(e.kind, e.x, e.y));
+  devSansaPending = false;
   startMusic(selLevel);
 }
 
@@ -747,6 +755,11 @@ function draw() {
   if (game.pickupMsg && game.t < game.pickupMsg.until) {
     ctx.textAlign = "center"; ctx.font = "bold 30px system-ui"; ctx.fillStyle = "#facc15";
     ctx.fillText(game.pickupMsg.text, W / 2, 130);
+    ctx.fillStyle = "#fff";
+  }
+  if (devGod) {
+    ctx.font = "bold 15px system-ui"; ctx.textAlign = "center"; ctx.fillStyle = "#facc15";
+    ctx.fillText("🛠️ מצב מפתח: חסינות פועלת", W / 2, H - 52);
     ctx.fillStyle = "#fff";
   }
   if (!game.bossSpawned) {

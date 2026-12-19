@@ -164,3 +164,16 @@ test("dev mode panel with QA shortcuts exists in settings", () => {
   for (const id of ["devToggle", "devUnlock", "devBoss", "devWin", "devLose", "devGod", "devSansa"])
     assert.ok(html.includes(`id="${id}"`), id);
 });
+
+test("dev shortcuts work from the menu, where settings are reachable", () => {
+  // Sansa meter: no game exists yet in the menu, so it must pend to next game.
+  assert.match(js, /devSansaPending = true/);
+  assert.match(js, /sansaMeter: devSansaPending \? 100 : 35/);
+  // Unlock must leave the continue button visible, not hide it.
+  assert.match(js, /save\.unlocked = LEVELS\.length - 1/);
+  // Win/lose shortcuts stop the level music like a real ending does.
+  assert.match(js, /game\.won = true; stopMusic\(\); spawnConfetti/);
+  assert.match(js, /game\.over = true; stopMusic\(\)/);
+  // God mode is visible in-game so it is never left on by accident.
+  assert.match(js, /מצב מפתח: חסינות פועלת/);
+});
