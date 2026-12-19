@@ -144,3 +144,8 @@ test("fake fullscreen keeps menu and controls above the canvas", () => {
   assert.match(html, /body\.fake-fullscreen #menu/);
   assert.match(html, /z-index:60/);
 });
+
+test("touch controls hide on win/lose score screen", () => {
+  assert.match(html, /id="controls" dir="ltr" style="display:none"/);
+  assert.match(js, /controls"\)\.style\.display = "none"/);
+});

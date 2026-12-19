@@ -88,6 +88,7 @@ function buildMenu() {
 buildMenu();
 document.getElementById("play").onclick = () => {
   menu.style.display = "none";
+  document.getElementById("controls").style.display = "flex";
   document.getElementById("sansaBtn").style.display = "block";
   document.getElementById("sansaMeter").style.display = "block";
   startGame();
