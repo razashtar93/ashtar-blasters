@@ -159,3 +159,8 @@ test("settings modal is fixed with dark backdrop; portrait controls shrink", () 
   assert.match(html, /#settingsModal \{ position:fixed/);
   assert.match(html, /orientation:portrait/);
 });
+
+test("dev mode panel with QA shortcuts exists in settings", () => {
+  for (const id of ["devToggle", "devUnlock", "devBoss", "devWin", "devLose", "devGod", "devSansa"])
+    assert.ok(html.includes(`id="${id}"`), id);
+});

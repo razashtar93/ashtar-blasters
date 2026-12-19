@@ -143,6 +143,35 @@ function unlockAudio() {
     src.buffer = buffer; src.connect(audioCtx.destination); src.start(0);
   } catch { /* no audio */ }
 }
+let devGod = false;
+document.getElementById("devToggle").onclick = () => {
+  const panel = document.getElementById("devPanel");
+  panel.style.display = panel.style.display === "none" ? "flex" : "none";
+};
+document.getElementById("devUnlock").onclick = () => {
+  save.unlocked = LEVELS.length; localStorage.setItem("ab-unlocked", save.unlocked);
+  buildMenu();
+};
+document.getElementById("devBoss").onclick = () => {
+  document.getElementById("settingsModal").style.display = "none";
+  document.getElementById("play").click();
+  if (game) { game.x = game.arenaX + 40; }
+};
+document.getElementById("devWin").onclick = () => {
+  document.getElementById("settingsModal").style.display = "none";
+  document.getElementById("play").click();
+  if (game) { game.score = 1234; game.won = true; spawnConfetti(); }
+};
+document.getElementById("devLose").onclick = () => {
+  document.getElementById("settingsModal").style.display = "none";
+  document.getElementById("play").click();
+  if (game) { game.score = 555; game.over = true; }
+};
+document.getElementById("devGod").onclick = e => {
+  devGod = !devGod;
+  e.currentTarget.textContent = devGod ? "🛡️ חסינות: פועל" : "🛡️ חסינות";
+};
+document.getElementById("devSansa").onclick = () => { if (game) game.sansaMeter = 100; };
 document.getElementById("testSound").onclick = () => { unlockAudio(); sfx("win"); };
 window.addEventListener("pointerdown", unlockAudio);
 window.addEventListener("touchend", unlockAudio);
