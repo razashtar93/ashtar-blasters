@@ -149,3 +149,8 @@ test("touch controls hide on win/lose score screen", () => {
   assert.match(html, /id="controls" dir="ltr" style="display:none"/);
   assert.ok(js.includes('getElementById("controls").style.display = "none"'));
 });
+
+test("title lives inside opaque menu, not behind it", () => {
+  assert.match(html, /background:rgb\(10,6,35\)/);
+  assert.ok(html.indexOf('id="menu"') < html.indexOf("אשתר בלסטרס"));
+});

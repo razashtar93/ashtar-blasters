@@ -32,7 +32,7 @@
   #menu { touch-action:pan-y; }
   #menu button { touch-action:manipulation; }
   canvas { width:100%; aspect-ratio:16/9; display:block; border-radius:16px; background:#1e1b4b; touch-action:none; box-shadow:0 18px 50px rgba(0,0,0,.5); }
-  #menu { position:absolute; inset:0; background:rgba(10,6,35,.9); border-radius:16px; padding:10px 14px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  #menu { position:absolute; inset:0; background:rgb(10,6,35); border-radius:16px; padding:10px 14px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
   #menu h2 { margin:6px 0 4px; font-size:17px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:7px; }
   button.card { border:3px solid transparent; border-radius:14px; padding:8px 5px; color:#fff; font:inherit; cursor:pointer; font-weight:700; }
@@ -83,8 +83,6 @@
 </head>
 <body>
 <div id="wrap">
-  <h1>אשתר בלסטרס: בועות של פלדה 🫧</h1>
-  <p id="sub">האחיינים נגד הדודים · סאנסה עם גלימה תמיד באה לעזור 🐶</p>
   <div id="stage">
     <canvas id="game" width="960" height="540"></canvas>
     <div id="controls" dir="ltr" style="display:none">
@@ -102,7 +100,7 @@
       </div>
     </div>
     <button id="sansaBtn" style="display:none" aria-label="קראו לסאנסה">🐶</button><div id="sansaMeter" style="display:none"><div id="sansaFill"></div></div>
-    <div id="version">גרסה 1.14.1</div>
+    <div id="version">גרסה 1.14.2</div>
       <div id="settingsModal" style="display:none"><div id="settingsCard">
         <button id="settingsClose" aria-label="סגור">✕</button>
         <h2>⚙️ הגדרות</h2>
@@ -119,6 +117,8 @@
         </p>
       </div></div></div>
     <div id="menu">
+      <h1 style="text-align:center;margin:2px 0;font-size:clamp(20px,3.4vw,32px)">אשתר בלסטרס: בועות של פלדה 🫧</h1>
+      <p style="text-align:center;opacity:.85;margin:0 0 6px;font-size:14px">הילדים נגד הדודים · סאנסה עם גלימה תמיד באה לעזור 🐶</p>
       <h2>בחרו גיבור</h2>
       <div class="grid" id="heroes"></div>
       <h2>בחרו שלב</h2>
@@ -135,6 +135,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="./src/main.js?v=1.14.1"></script>
+<script type="module" src="./src/main.js?v=1.14.2"></script>
 </body>
 </html>
