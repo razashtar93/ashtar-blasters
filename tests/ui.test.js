@@ -154,3 +154,8 @@ test("title lives inside opaque menu, not behind it", () => {
   assert.match(html, /background:rgb\(10,6,35\)/);
   assert.ok(html.indexOf('id="menu"') < html.indexOf("<h1"));
 });
+
+test("settings modal is fixed with dark backdrop; portrait controls shrink", () => {
+  assert.match(html, /#settingsModal \{ position:fixed/);
+  assert.match(html, /orientation:portrait/);
+});
