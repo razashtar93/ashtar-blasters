@@ -185,3 +185,14 @@ test("movement stick left, aim right, ball-rain hidden button, random Sansa", ()
   assert.match(js, /sansaTimer/);
   assert.match(js, /bark/);
 });
+
+test("ball rain can finish a boss; kangaroo jump marker is high-contrast", () => {
+  // Boss defeat is centralized and the ball-rain handler calls it, so a
+  // finishing ball rain opens the portal / victory instead of leaving hp<=0.
+  assert.match(js, /function defeatBossIfDead\(\)/);
+  assert.ok((js.match(/defeatBossIfDead\(\);/g) || []).length >= 2);
+  // The 🦘 sits on a bright badge so kids can actually see the jump direction.
+  assert.match(html, /\.stickUp \{[^}]*background:rgba\(250,204,21/);
+  // Dev shortcut is named for what it fills now: the hidden ball meter.
+  assert.ok(html.includes("⚽ מד כדורים מלא"));
+});

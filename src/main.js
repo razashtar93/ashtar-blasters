@@ -176,7 +176,7 @@ document.getElementById("devGod").onclick = e => {
 };
 document.getElementById("devSansa").onclick = e => {
   if (game) { game.sansaMeter = 100; updateSansaButton(); }
-  else { devSansaPending = true; e.currentTarget.textContent = "🐶 מד סאנסה: מלא במשחק הבא ✓"; }
+  else { devSansaPending = true; e.currentTarget.textContent = "⚽ מד כדורים: מלא במשחק הבא ✓"; }
 };
 document.getElementById("testSound").onclick = () => { unlockAudio(); sfx("win"); };
 window.addEventListener("pointerdown", unlockAudio);
@@ -323,6 +323,21 @@ function summonSansa() {
   game.sansa = { x: game.camX - 80, y: 400 };
   return true;
 }
+// Single place that ends a boss fight, so every damage source (bubbles,
+// ball rain) triggers the portal/victory instead of leaving a boss at hp<=0.
+function defeatBossIfDead() {
+  if (!game || !game.boss || game.boss.hp > 0 || game.portal) return false;
+  game.score += 500; burst(game.boss.x, game.boss.y - 80);
+  game.boss = null;
+  const isFinalBoss = LEVELS.indexOf(game.level) === LEVELS.length - 1;
+  if (isFinalBoss || !selCampaign) {
+    game.won = true; stopMusic(); sfx("win"); recordResult(); spawnConfetti();
+  } else {
+    game.portal = { x: game.worldWidth - 220, y: GROUND };
+    game.pickupMsg = { text: `🚪 הילדים ניצחו את ${relationName(game.hero, game.level)}! היכנסו לפתח`, until: game.t + 3 };
+  }
+  return true;
+}
 const sansaBtn = document.getElementById("sansaBtn");
 function updateSansaButton() {
   if (!game) return;
@@ -342,6 +357,7 @@ sansaBtn.addEventListener("pointerdown", e => {
     for (const en of game.enemies) if (en.x > game.camX - 40 && en.x < game.camX + W + 40) en.hp = 0;
     if (game.boss) game.boss.hp -= 18;
     game.pickupMsg = { text: "⚽ גשם כדורים!", until: game.t + 1.6 }; sfx("win");
+    defeatBossIfDead(); // ball rain can be the finishing blow
     updateSansaButton();
   }
 });
@@ -591,17 +607,7 @@ function update(dt) {
     if (game.boss && Math.abs(b.x - game.boss.x) < 66 && Math.abs(b.y - (game.boss.y - 80)) < 96) {
       b.dead = true; burst(b.x, b.y, "#fda4af");
       if (game.t >= (game.bossHitCd || 0)) { game.boss.hp -= 1; game.bossHitCd = game.t + 0.09; }
-      if (game.boss.hp <= 0 && !game.portal) {
-        game.score += 500; burst(game.boss.x, game.boss.y - 80);
-        game.boss = null;
-        const isFinalBoss = LEVELS.indexOf(game.level) === LEVELS.length - 1;
-        if (isFinalBoss || !selCampaign) {
-          game.won = true; stopMusic(); sfx("win"); recordResult(); spawnConfetti();
-        } else {
-          game.portal = { x: game.worldWidth - 220, y: GROUND };
-          game.pickupMsg = { text: `🚪 הילדים ניצחו את ${relationName(game.hero, game.level)}! היכנסו לפתח`, until: game.t + 3 };
-        }
-      }
+      defeatBossIfDead();
     }
   }
   game.bubbles = game.bubbles.filter(b => !b.dead && b.x > game.camX - 60 && b.x < game.camX + W + 60);
