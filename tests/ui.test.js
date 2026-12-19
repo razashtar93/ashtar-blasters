@@ -139,3 +139,8 @@ test("iOS fullscreen PWA meta + audio unlock buffer + test sound", () => {
   assert.ok(html.includes('id="testSound"'));
   assert.match(js, /createBuffer/);
 });
+
+test("fake fullscreen keeps menu and controls above the canvas", () => {
+  assert.match(html, /body\.fake-fullscreen #menu/);
+  assert.match(html, /z-index:60/);
+});
