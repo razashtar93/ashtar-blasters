@@ -38,7 +38,7 @@ test("fullscreen has a CSS fallback for iPhone Safari", () => {
 });
 
 test("aim stick and movement controls exist", () => {
-  for (const id of ["btnLeft", "btnRight", "btnJump", "btnDown", "aimStick", "aimKnob", "play", "fsBtn"])
+  for (const id of ["moveStick", "moveKnob", "btnDash", "aimStick", "aimKnob", "play", "fsBtn"])
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   assert.match(js, /touch\.aiming/);
 });
@@ -48,8 +48,8 @@ test("sprite assets referenced by the game exist on disk", () => {
     assert.ok(existsSync(new URL(`../assets/${name}.png`, import.meta.url)), name);
 });
 
-test("aim stick is on the left, movement arrows on the right", () => {
-  assert.ok(html.indexOf('id="aimCtl"') < html.indexOf('id="moveCtl"'));
+test("movement stick is on the left, aim stick on the right", () => {
+  assert.ok(html.indexOf('id="moveCtl"') < html.indexOf('id="aimCtl"'));
 });
 
 test("menu defaults to full campaign, specific level is single-level", () => {
@@ -71,9 +71,9 @@ test("version label in menu matches the script cache-bust version", () => {
   assert.equal(label[1], script[1]);
 });
 
-test("Sansa button with meter exists and summons her when full", () => {
+test("hidden ball-rain button appears when meter is full", () => {
   assert.ok(html.includes('id="sansaBtn"'));
-  assert.ok(html.includes('id="sansaFill"'));
+  assert.ok(!html.includes('id="sansaFill"'));
   assert.match(js, /sansaMeter >= 100/);
   assert.match(js, /summonSansa/);
 });
@@ -176,4 +176,12 @@ test("dev shortcuts work from the menu, where settings are reachable", () => {
   assert.match(js, /game\.over = true; stopMusic\(\)/);
   // God mode is visible in-game so it is never left on by accident.
   assert.match(js, /מצב מפתח: חסינות פועלת/);
+});
+
+test("movement stick left, aim right, ball-rain hidden button, random Sansa", () => {
+  assert.ok(html.indexOf('id="moveStick"') < html.indexOf('id="aimStick"'));
+  assert.ok(html.includes("🦘"));
+  assert.match(js, /ballRain/);
+  assert.match(js, /sansaTimer/);
+  assert.match(js, /bark/);
 });

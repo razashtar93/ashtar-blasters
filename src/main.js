@@ -90,7 +90,6 @@ document.getElementById("play").onclick = () => {
   menu.style.display = "none";
   document.getElementById("controls").style.display = "flex";
   document.getElementById("sansaBtn").style.display = "block";
-  document.getElementById("sansaMeter").style.display = "block";
   startGame();
 };
 document.getElementById("fsBtn").onclick = async () => {
@@ -119,10 +118,10 @@ function refreshSettings() {
   document.getElementById("setMusic").textContent = settings.music ? "🎵 מוזיקה: פועל" : "🎵 מוזיקה: כבוי";
   document.getElementById("setVibrate").textContent = settings.vibrate ? "📳 רטט: פועל" : "📳 רטט: כבוי";
 }
-document.getElementById("settingsBtn").onclick = () => {
+document.getElementById("settingsBtn").addEventListener("pointerup", () => {
   document.getElementById("settingsModal").style.display = "grid";
   refreshSettings();
-};
+});
 document.getElementById("settingsClose").onclick = () => {
   document.getElementById("settingsModal").style.display = "none";
 };
@@ -189,7 +188,7 @@ function sfx(kind) {
     const notes = {
       shoot: [660, 0.06, "sine"], hit: [220, 0.08, "square"], pickup: [880, 0.12, "sine"],
       hurt: [140, 0.18, "sawtooth"], jump: [440, 0.1, "sine"], dash: [990, 0.08, "triangle"],
-      warn: [196, 0.25, "square"], sansa: [523, 0.14, "triangle"], win: [784, 0.35, "triangle"],
+      warn: [196, 0.25, "square"], bark: [320, 0.12, "square"], sansa: [523, 0.14, "triangle"], win: [784, 0.35, "triangle"],
     }[kind];
     if (!notes) return;
     const [freq, dur, type] = notes;
@@ -299,7 +298,7 @@ function startGame(carry = null) {
     x: 140, y: GROUND, vy: 0, jumps: 0, face: 1, camX: 0,
     lives: carry ? carry.lives : diff.lives, score: carry ? carry.score : 0, kills: 0, fireCd: 0, hurtCd: 0, shield: !!selHero.shield,
     worldWidth: layout.width, arenaX: layout.arenaX, portal: null, platforms: layout.platforms, pickups: layout.pickups.map(p => ({ ...p, taken: false })), powerUntil: {}, enemies: [], bubbles: [], particles: [],
-    boss: null, bossSpawned: false, sansa: null, sansaMeter: devSansaPending ? 100 : 35, sansaRescueUsed: false,
+    boss: null, bossSpawned: false, sansa: null, sansaTimer: 12 + Math.random() * 14, sansaMeter: devSansaPending ? 100 : 35, sansaRescueUsed: false,
     over: false, won: false, t: 0,
   };
   game.enemies = layout.enemies.map(e => makeEnemy(e.kind, e.x, e.y));
@@ -325,17 +324,24 @@ function summonSansa() {
   return true;
 }
 const sansaBtn = document.getElementById("sansaBtn");
-const sansaFill = document.getElementById("sansaFill");
 function updateSansaButton() {
   if (!game) return;
-  sansaFill.style.width = game.sansaMeter + "%";
-  sansaBtn.classList.toggle("ready", game.sansaMeter >= 100);
+  const ready = game.sansaMeter >= 100;
+  sansaBtn.style.display = ready && !game.won && !game.over ? "block" : "none";
+  sansaBtn.classList.toggle("ready", ready);
 }
+const BALLS = ["⚽", "🏀", "🎾", "🏐", "⚾", "🎱"];
 sansaBtn.addEventListener("pointerdown", e => {
   e.preventDefault();
-  if (game && game.sansaMeter >= 100 && summonSansa()) {
+  if (game && game.sansaMeter >= 100) {
     game.sansaMeter = 0;
-    game.pickupMsg = { text: "🐶 סאנסה עם הגלימה באה לעזור!", until: game.t + 1.6 }; sfx("sansa");
+    game.ballRain = Array.from({ length: 36 }, (_, i) => ({
+      x: game.camX + Math.random() * W, y: -40 - Math.random() * 320,
+      vy: 420 + Math.random() * 260, emoji: BALLS[i % BALLS.length],
+    }));
+    for (const en of game.enemies) if (en.x > game.camX - 40 && en.x < game.camX + W + 40) en.hp = 0;
+    if (game.boss) game.boss.hp -= 18;
+    game.pickupMsg = { text: "⚽ גשם כדורים!", until: game.t + 1.6 }; sfx("win");
     updateSansaButton();
   }
 });
@@ -372,7 +378,6 @@ function update(dt) {
   if (game.won || game.over) {
     document.getElementById("controls").style.display = "none";
     document.getElementById("sansaBtn").style.display = "none";
-    document.getElementById("sansaMeter").style.display = "none";
   }
   if (game.won && game.confetti) {
     for (const c of game.confetti) {
@@ -466,6 +471,12 @@ function update(dt) {
 
   // Sansa the caped dog always comes to help
   game.sansaMeter = Math.min(100, game.sansaMeter + dt * 1.6);
+  game.sansaTimer -= dt;
+  if (!game.sansa && game.sansaTimer <= 0) {
+    game.sansaTimer = 16 + Math.random() * 16;
+    summonSansa(); sfx("bark");
+    game.pickupMsg = { text: "🐶 סאנסה מתרסקת על האויבים!", until: game.t + 1.6 };
+  }
   if (!game.sansa && game.lives === 1 && !game.sansaRescueUsed && !game.hero.noLose) {
     game.sansaRescueUsed = true;
     summonSansa();
@@ -479,6 +490,10 @@ function update(dt) {
     if (game.sansa.x > game.camX + W + 100) game.sansa = null;
   }
 
+  if (game.ballRain) {
+    for (const b of game.ballRain) { b.y += b.vy * dt; if (b.y > GROUND + 30) b.y = GROUND + 30; }
+    if (game.ballRain.every(b => b.y >= GROUND + 30)) game.ballRain = null;
+  }
   for (const e of game.enemies) {
     if (e.kind === "toy") {
       e.x -= e.speed * dt; e.vy = (e.vy || 0) + 900 * dt; e.y += e.vy * dt;
@@ -686,6 +701,10 @@ function draw() {
     if (e.aggro) { ctx.font = "20px serif"; ctx.textAlign = "center"; ctx.fillText("❗", ex, e.y - size - 4); }
   }
 
+  if (game.ballRain) {
+    ctx.font = "42px serif"; ctx.textAlign = "center";
+    for (const b of game.ballRain) ctx.fillText(b.emoji, b.x - camX, b.y);
+  }
   if (game.sansa) {
     ctx.save(); ctx.translate(game.sansa.x - camX, game.sansa.y);
     ctx.fillStyle = "#dc2626";
@@ -804,7 +823,6 @@ canvas.addEventListener("pointerdown", () => {
   if (game && (game.over || game.won)) {
     game = null; menu.style.display = "block";
     document.getElementById("sansaBtn").style.display = "none";
-    document.getElementById("sansaMeter").style.display = "none";
     buildMenu();
   }
 });
@@ -849,7 +867,27 @@ document.getElementById("stage").addEventListener("touchend", e => {
   stick.addEventListener("pointerup", end);
   stick.addEventListener("pointercancel", end);
 }
-for (const [id, key] of [["btnLeft", "left"], ["btnRight", "right"], ["btnJump", "jump"], ["btnDown", "down"], ["btnDash", "dash"]]) {
+// MapleStory-style movement stick (left): left/right move, up jumps (🦘), down crouches.
+{
+  const stick = document.getElementById("moveStick");
+  const knob = document.getElementById("moveKnob");
+  let activeId = null;
+  const handle = e => {
+    const r = stick.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const max = r.width / 2 - 10, len = Math.hypot(dx, dy) || 1;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    touch.left = dx < -14; touch.right = dx > 14;
+    touch.jump = dy < -22; touch.down = dy > 22;
+  };
+  stick.addEventListener("pointerdown", e => { e.preventDefault(); activeId = e.pointerId; stick.setPointerCapture(activeId); handle(e); });
+  stick.addEventListener("pointermove", e => { if (e.pointerId === activeId) handle(e); });
+  const end = e => { if (e.pointerId !== activeId) return; activeId = null; touch.left = touch.right = touch.jump = touch.down = false; knob.style.transform = ""; };
+  stick.addEventListener("pointerup", end);
+  stick.addEventListener("pointercancel", end);
+}
+for (const [id, key] of [["btnDash", "dash"]]) {
   const el = document.getElementById(id);
   el.addEventListener("pointerdown", e => { e.preventDefault(); touch[key] = true; });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, () => touch[key] = false);

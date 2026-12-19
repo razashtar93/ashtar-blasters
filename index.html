@@ -41,11 +41,11 @@
   .row { display:flex; gap:7px; flex-wrap:wrap; margin:4px 0; }
   .pill { border:2px solid #fff3; background:#ffffff22; color:#fff; border-radius:999px; padding:7px 14px; font:inherit; cursor:pointer; font-weight:700; }
   .pill.sel { background:#facc15; color:#111; }
-  #playBar { position:sticky; bottom:0; display:flex; gap:10px; justify-content:center; padding:10px 0 2px; background:linear-gradient(transparent, rgba(10,6,35,.96) 35%); }
+  #playBar { position:sticky; z-index:10; bottom:0; display:flex; gap:10px; justify-content:center; padding:10px 0 2px; background:linear-gradient(transparent, rgba(10,6,35,.96) 35%); }
   #settingsModal { position:fixed; inset:0; z-index:70; background:rgba(5,3,20,.88); display:grid; place-items:center; border-radius:16px; }
   #settingsCard { position:relative; background:#1e1b4b; border:2px solid rgba(255,255,255,.35); border-radius:18px; padding:18px 22px; max-width:min(92%,520px); max-height:88dvh; overflow-y:auto; box-shadow:0 18px 50px rgba(0,0,0,.6); }
   #settingsClose { position:absolute; top:8px; inset-inline-end:10px; width:38px; height:38px; border-radius:50%; border:0; background:rgba(255,255,255,.15); color:#fff; font-size:19px; cursor:pointer; }
-  #settingsBtn { width:48px; height:48px; border-radius:50%; border:2px solid rgba(255,255,255,.5); background:rgba(255,255,255,.12); font-size:24px; cursor:pointer; align-self:center; }
+  #settingsBtn { position:relative; z-index:10; touch-action:manipulation; width:48px; height:48px; border-radius:50%; border:2px solid rgba(255,255,255,.5); background:rgba(255,255,255,.12); font-size:24px; cursor:pointer; align-self:center; }
   #fsBtn { align-self:center; }
   #play { background:#22c55e; color:#052e16; border:0; border-radius:999px; padding:13px 50px; font-size:23px; font-weight:900; cursor:pointer; }
   #fsBtn { background:#ffffff2a; color:#fff; border:2px solid #fff5; border-radius:999px; padding:13px 22px; font-size:17px; font-weight:800; cursor:pointer; }
@@ -53,11 +53,12 @@
   #controls { position:absolute; inset:auto 0 0 0; display:flex; justify-content:space-between; align-items:flex-end; padding:10px; user-select:none; pointer-events:none; }
   .ctl { display:flex; gap:9px; align-items:flex-end; }
   .ctl .col { display:flex; flex-direction:column; gap:9px; }
+  .stickUp { position:absolute; top:2px; left:50%; transform:translateX(-50%); font-size:20px; pointer-events:none; }
   .ctl button { pointer-events:auto; width:62px; height:62px; border-radius:50%; border:2px solid rgba(255,255,255,.55); font-size:25px; background:rgba(255,255,255,.16); color:#fff; touch-action:none; backdrop-filter:blur(2px); box-shadow:inset 0 0 18px rgba(255,255,255,.25); }
   .ctl button:active { background:rgba(250,204,21,.65); color:#111; }
-  #aimStick { pointer-events:auto; position:relative; width:118px; height:118px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(56,189,248,.16); touch-action:none; backdrop-filter:blur(2px); box-shadow:inset 0 0 26px rgba(255,255,255,.25); }
-  #aimKnob { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:2px solid rgba(255,255,255,.7); background:rgba(56,189,248,.4); display:grid; place-items:center; font-size:27px; pointer-events:none; }
-   #version { position:fixed; bottom:6px; z-index:65; pointer-events:none; inset-inline-end:10px; font-size:12px; opacity:.65; z-index:5; }
+  #moveStick, #aimStick { pointer-events:auto; position:relative; width:118px; height:118px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(56,189,248,.16); touch-action:none; backdrop-filter:blur(2px); box-shadow:inset 0 0 26px rgba(255,255,255,.25); }
+  #moveKnob, #aimKnob { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:2px solid rgba(255,255,255,.7); background:rgba(56,189,248,.4); display:grid; place-items:center; font-size:27px; pointer-events:none; }
+   #version { position:fixed; bottom:6px; left:10px; z-index:65; pointer-events:none; font-size:12px; opacity:.65; }
   #muteBtn { position:absolute; top:10px; inset-inline-end:10px; z-index:6; width:48px; height:48px; border-radius:50%; border:2px solid rgba(255,255,255,.6); background:rgba(0,0,0,.35); font-size:22px; touch-action:none; }
   #sansaBtn { position:absolute; top:10px; inset-inline-start:10px; z-index:6; width:74px; height:74px; border-radius:50%; border:3px solid rgba(255,255,255,.6); background:rgba(220,38,38,.25); color:#fff; font-size:32px; touch-action:none; }
   #sansaBtn.ready { background:rgba(220,38,38,.75); animation:pulse 0.8s infinite alternate; }
@@ -66,8 +67,9 @@
   #sansaFill { height:100%; width:0%; background:#facc15; transition:width .2s; }
   #hint { text-align:center; opacity:.8; margin:5px 0 0; font-size:13px; }
   @media (orientation:portrait) {
-    .ctl button { width:52px; height:52px; font-size:21px; }
-    #aimStick { width:92px; height:92px; }
+    .stickUp { position:absolute; top:2px; left:50%; transform:translateX(-50%); font-size:20px; pointer-events:none; }
+  .ctl button { width:52px; height:52px; font-size:21px; }
+    #moveStick, #aimStick { width:92px; height:92px; }
     #sansaBtn { width:56px; height:56px; font-size:24px; }
     #sansaMeter { top:72px; width:50px; }
   }
@@ -82,8 +84,9 @@
     .pill { padding:5px 11px; font-size:14px; }
     #play { padding:10px 42px; font-size:20px; }
     #fsBtn { padding:10px 18px; font-size:15px; }
-    .ctl button { width:56px; height:56px; }
-    #aimStick { width:104px; height:104px; }
+    .stickUp { position:absolute; top:2px; left:50%; transform:translateX(-50%); font-size:20px; pointer-events:none; }
+  .ctl button { width:56px; height:56px; }
+    #moveStick, #aimStick { width:104px; height:104px; }
   }
 </style>
 </head>
@@ -92,21 +95,16 @@
   <div id="stage">
     <canvas id="game" width="960" height="540"></canvas>
     <div id="controls" dir="ltr" style="display:none">
+      <div class="ctl" id="moveCtl">
+        <div id="moveStick" aria-label="תנועה"><span class="stickUp">🦘</span><div id="moveKnob">🕹️</div></div>
+        <button id="btnDash" aria-label="זינוק">💨</button>
+      </div>
       <div class="ctl" id="aimCtl">
         <div id="aimStick" aria-label="כוון וירי"><div id="aimKnob">🫧</div></div>
       </div>
-      <div class="ctl" id="moveCtl">
-        <button id="btnLeft" aria-label="שמאלה">⬅</button>
-        <div class="col">
-          <button id="btnJump" aria-label="קפיצה">🦘</button>
-          <button id="btnDown" aria-label="התכופף">⬇</button>
-        </div>
-        <button id="btnRight" aria-label="ימינה">➡</button>
-        <button id="btnDash" aria-label="זינוק">💨</button>
-      </div>
     </div>
-    <button id="sansaBtn" style="display:none" aria-label="קראו לסאנסה">🐶</button><div id="sansaMeter" style="display:none"><div id="sansaFill"></div></div>
-    <div id="version">גרסה 1.15.2</div>
+    <button id="sansaBtn" style="display:none" aria-label="גשם כדורים">⚽</button>
+    <div id="version">גרסה 1.16.0</div>
       <div id="settingsModal" style="display:none"><div id="settingsCard">
         <button id="settingsClose" aria-label="סגור">✕</button>
         <h2>⚙️ הגדרות</h2>
@@ -150,6 +148,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="./src/main.js?v=1.15.2"></script>
+<script type="module" src="./src/main.js?v=1.16.0"></script>
 </body>
 </html>
