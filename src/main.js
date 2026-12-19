@@ -95,7 +95,7 @@ document.getElementById("play").onclick = () => {
 document.getElementById("fsBtn").onclick = async () => {
   // iPhone Safari has no element fullscreen, so use a CSS fullscreen
   // that fills the viewport, and try the real API where it exists.
-  document.body.classList.toggle("fake-fullscreen");
+  document.body.classList.toggle("fake-fullscreen"); window.scrollTo(0, 1);
   const stage = document.getElementById("stage");
   try {
     if (document.body.classList.contains("fake-fullscreen")) {
@@ -135,9 +135,14 @@ document.getElementById("setVibrate").onclick = () => { settings.vibrate = !sett
 function unlockAudio() {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (audioCtx.state !== "running") audioCtx.resume();
+    // iOS needs an actual buffer played inside the gesture to unlock output.
+    const buffer = audioCtx.createBuffer(1, 1, 22050);
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer; src.connect(audioCtx.destination); src.start(0);
   } catch { /* no audio */ }
 }
+document.getElementById("testSound").onclick = () => { unlockAudio(); sfx("win"); };
 window.addEventListener("pointerdown", unlockAudio);
 window.addEventListener("touchend", unlockAudio);
 function sfx(kind) {
@@ -155,7 +160,7 @@ function sfx(kind) {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(Math.max(60, freq * (kind === "jump" || kind === "pickup" ? 1.6 : 0.6)), audioCtx.currentTime + dur);
-    gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
     osc.connect(gain).connect(audioCtx.destination);
     osc.start(); osc.stop(audioCtx.currentTime + dur);
@@ -173,7 +178,7 @@ function startMusic(level) {
       const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
       osc.type = "square";
       osc.frequency.value = level.music[noteIdx++ % level.music.length];
-      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.09, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
       osc.connect(gain).connect(audioCtx.destination);
       osc.start(); osc.stop(audioCtx.currentTime + 0.24);
@@ -199,7 +204,7 @@ function startEpicMusic() {
     vib.frequency.value = 6; vibGain.gain.value = 6;
     vib.connect(vibGain).connect(osc.frequency);
     filter.type = "lowpass"; filter.frequency.value = 2600;
-    gain.gain.setValueAtTime(0.028, t);
+    gain.gain.setValueAtTime(0.07, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
     osc.connect(filter).connect(gain).connect(audioCtx.destination);
     osc.start(t); vib.start(t); osc.stop(t + 0.17); vib.stop(t + 0.17);

@@ -133,3 +133,9 @@ test("how-to-play hint does not overlay the menu (it lives in settings)", () => 
   assert.ok(!html.includes('id="hint"'));
   assert.ok(html.includes("איך משחקים"));
 });
+
+test("iOS fullscreen PWA meta + audio unlock buffer + test sound", () => {
+  assert.ok(html.includes("apple-mobile-web-app-capable"));
+  assert.ok(html.includes('id="testSound"'));
+  assert.match(js, /createBuffer/);
+});
