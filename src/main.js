@@ -347,7 +347,7 @@ function burst(x, y, color = "#facc15") {
 }
 
 function hurtPlayer(source = "enemy") {
-  if (game.hurtCd > 0 || game.over) return;
+  if (devGod || game.hurtCd > 0 || game.over) return;
   // On "small" the boss is scary but harmless (bossDamage: 0): little
   // kids can bump into him and his attacks without losing hearts.
   const damage = source === "boss" ? game.diff.bossDamage : 1;
