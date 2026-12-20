@@ -18,12 +18,16 @@ to this repository — only the drawn characters go in.
 
 ## How to play
 
-Open `index.html` in a browser, or run a local server:
+Clone the repo first, then run a local server from inside the game folder:
 
 ```bash
+git clone https://github.com/razashtar93/ashtar-blasters.git
+cd ashtar-blasters
 python3 -m http.server 8000
 # then open http://localhost:8000
 ```
+
+Running the server from any other folder serves that folder instead of the game.
 
 On a phone, landscape works best. Controls:
 
