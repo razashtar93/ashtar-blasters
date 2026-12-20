@@ -1,9 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { LEVELS, WORLD, buildLevelLayout, DIFFICULTIES, MODES, modeScaleFor } from "../src/config.js";
 
-const js = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+// The engine is split into modules under src/; source-level checks
+// run against all of them concatenated.
+const js = readdirSync(new URL("../src/", import.meta.url))
+  .filter(f => f.endsWith(".js")).sort()
+  .map(f => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"))
+  .join("\n");
 
 test("world is a long scrolling level with a boss arena at the end", () => {
   assert.ok(WORLD.width > 960 * 3);
@@ -27,8 +32,8 @@ test("every level layout has platforms and enemies spread along the way", () => 
 
 test("camera follows player and locks in boss arena", () => {
   assert.match(js, /camX/);
-  assert.match(js, /bossSpawned\s*\n?\s*\? game\.worldWidth - W/);
-  assert.match(js, /game\.x >= game\.arenaX/);
+  assert.match(js, /bossSpawned\s*\n?\s*\? state\.game\.worldWidth - W/);
+  assert.match(js, /state\.game\.x >= state\.game\.arenaX/);
 });
 
 test("enemies idle at home and aggro only when player is close", () => {
@@ -73,11 +78,11 @@ test("bosses are tanky and background props sit high, not like pickups", () => {
 
 test("on small the boss cannot take hearts, and Sansa reaches ground enemies", () => {
   assert.equal(DIFFICULTIES.small.bossDamage, 0);
-  assert.match(js, /source === "boss" \? game\.diff\.bossDamage : 1/);
+  assert.match(js, /source === "boss" \? state\.game\.diff\.bossDamage : 1/);
   assert.match(js, /hurtPlayer\("boss"\)/);
   // Sansa swoops at y=400+-30; ground enemies sit at y=470, inside her
   // 120px reach. At her old y=300 she flew over almost everyone.
-  assert.match(js, /game\.sansa\.y = 400 \+ Math\.sin/);
+  assert.match(js, /state\.game\.sansa\.y = 400 \+ Math\.sin/);
   // The reverse-controls message must not claim controls flipped on small.
   assert.match(js, /רז ניסה לשנות את החוקים/);
 });

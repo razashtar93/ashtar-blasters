@@ -1,9 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const js = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+// The engine is split into modules under src/; source-level checks
+// run against all of them concatenated.
+const js = readdirSync(new URL("../src/", import.meta.url))
+  .filter(f => f.endsWith(".js")).sort()
+  .map(f => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"))
+  .join("\n");
 
 test("every element id used in JS exists in the HTML", () => {
   const used = [...js.matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]);
@@ -100,14 +105,22 @@ test("progress, best score and confetti victory screen are saved/shown", () => {
 });
 
 test("saved progress is initialized before the menu first reads it", () => {
-  // Regression: buildMenu() reads save.best, so const save must be
+  // Regression: buildMenu() reads save.best, so save must be
   // initialized before the first buildMenu() call or the whole
-  // script dies with a TDZ ReferenceError and Play never works.
-  assert.ok(js.indexOf("const save =") < js.indexOf("\nbuildMenu();"));
+  // script dies and Play never works. ES module imports evaluate
+  // before the importing module body, so as long as ui.js imports
+  // save from storage.js, it exists before main.js calls buildMenu().
+  const storage = readFileSync(new URL("../src/storage.js", import.meta.url), "utf8");
+  const ui = readFileSync(new URL("../src/ui.js", import.meta.url), "utf8");
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(storage, /export const save = \{/);
+  assert.match(ui, /import \{ save, settings, saveSetting \} from "\.\/storage\.js/);
+  assert.match(main, /import \{ buildMenu,.*\} from "\.\/ui\.js/);
+  assert.ok(main.indexOf("buildMenu();") > main.indexOf('from "./ui.js'));
 });
 
 test("victory confetti actually falls", () => {
-  assert.match(js, /game\.won && game\.confetti[\s\S]*?c\.y \+= c\.vy \* dt/);
+  assert.match(js, /state\.game\.won && state\.game\.confetti[\s\S]*?c\.y \+= c\.vy \* dt/);
 });
 
 test("settings is a popup modal with close X; Raz throws consoles", () => {
@@ -119,9 +132,9 @@ test("settings is a popup modal with close X; Raz throws consoles", () => {
 
 test("only Raz throws consoles; Eitan throws bike gear, bosses named by relation", () => {
   assert.match(js, /BIKE_GEAR/);
-  assert.match(js, /game\.level\.id === "eitan" \? BIKE_GEAR : CONSOLES/);
+  assert.match(js, /state\.game\.level\.id === "eitan" \? BIKE_GEAR : CONSOLES/);
   assert.ok(!js.includes("level.bossName}"), "menu/HUD must use relationName, not bossName");
-  assert.match(js, /relationName\(game\.hero, game\.level\)/);
+  assert.match(js, /relationName\(state\.game\.hero, state\.game\.level\)/);
 });
 
 test("final boss gets original epic violin-metal music", () => {
@@ -168,12 +181,12 @@ test("dev mode panel with QA shortcuts exists in settings", () => {
 test("dev shortcuts work from the menu, where settings are reachable", () => {
   // Sansa meter: no game exists yet in the menu, so it must pend to next game.
   assert.match(js, /devSansaPending = true/);
-  assert.match(js, /sansaMeter: devSansaPending \? 100 : 35/);
+  assert.match(js, /sansaMeter: state.devSansaPending \? 100 : 35/);
   // Unlock must leave the continue button visible, not hide it.
   assert.match(js, /save\.unlocked = LEVELS\.length - 1/);
   // Win/lose shortcuts stop the level music like a real ending does.
-  assert.match(js, /game\.won = true; stopMusic\(\); spawnConfetti/);
-  assert.match(js, /game\.over = true; stopMusic\(\)/);
+  assert.match(js, /state\.game\.won = true; stopMusic\(\); spawnConfetti/);
+  assert.match(js, /state\.game\.over = true; stopMusic\(\)/);
   // God mode is visible in-game so it is never left on by accident.
   assert.match(js, /מצב מפתח: חסינות פועלת/);
 });
