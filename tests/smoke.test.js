@@ -142,7 +142,8 @@ test("page loads, menu builds, Play runs gameplay, dev win returns to lobby", as
   // Tap canvas: back to lobby, menu rebuilt, settings still opens.
   el("game").fire("pointerdown");
   assert.equal(state.game, null);
-  assert.equal(el("menu").style.display, "block");
+  // Inline display cleared, so the stylesheet menu layout applies again.
+  assert.equal(el("menu").style.display, "");
   assert.equal(el("heroes").children.length, 6);
   el("settingsBtn").fire("pointerup");
   assert.equal(el("settingsModal").style.display, "grid");

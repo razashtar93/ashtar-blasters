@@ -6,7 +6,7 @@
 // scattered across files) makes the data flow easy to follow:
 // ui.js writes the selection, engine.js owns state.game while playing,
 // render.js only reads.
-import { HEROES, LEVELS } from "./config.js?v=1.18.0";
+import { HEROES, LEVELS } from "./config.js?v=1.18.1";
 
 export const W = 960, H = 540, GROUND = 470;
 

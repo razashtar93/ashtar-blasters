@@ -6,12 +6,12 @@
 //   storage <- audio, ui, render, engine
 //   input, ui, audio <- engine
 //   everything <- main
-import { state } from "./state.js?v=1.18.0";
-import { sfx, stopMusic, unlockAudio } from "./audio.js?v=1.18.0";
-import { initInput } from "./input.js?v=1.18.0";
-import { buildMenu, initSettings, initFullscreenButton, initBallRainButton } from "./ui.js?v=1.18.0";
-import { startGame, update, spawnConfetti, defeatBossIfDead } from "./engine.js?v=1.18.0";
-import { initRenderer, draw } from "./render.js?v=1.18.0";
+import { state } from "./state.js?v=1.18.1";
+import { sfx, stopMusic, unlockAudio } from "./audio.js?v=1.18.1";
+import { initInput } from "./input.js?v=1.18.1";
+import { buildMenu, initSettings, initFullscreenButton, initBallRainButton } from "./ui.js?v=1.18.1";
+import { startGame, update, spawnConfetti, defeatBossIfDead } from "./engine.js?v=1.18.1";
+import { initRenderer, draw } from "./render.js?v=1.18.1";
 
 const canvas = document.getElementById("game");
 const menu = document.getElementById("menu");
@@ -35,7 +35,9 @@ initInput({
   // Tap on the end screen returns to the lobby.
   onCanvasTap: () => {
     if (state.game && (state.game.over || state.game.won)) {
-      state.game = null; menu.style.display = "block";
+      // Clear the inline display so the stylesheet layout applies
+      // (flex-centred on large screens, block/scrollable on phones).
+      state.game = null; menu.style.display = "";
       document.getElementById("sansaBtn").style.display = "none";
       buildMenu();
     }

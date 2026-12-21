@@ -215,3 +215,12 @@ test("rich per-level music with lead, bass and drums", () => {
   assert.match(js, /ohad:/);
   assert.match(js, /eitan:/);
 });
+
+test("menu centres on large screens; version label stays readable", () => {
+  // Desktop QA (v1.18.0): menu content sat at the top with the bottom
+  // half of a wide screen empty, and the version label was dim.
+  assert.match(html, /@media \(min-width:700px\) and \(min-height:640px\) \{\s+#menu \{ display:flex; flex-direction:column; justify-content:safe center; \}/);
+  assert.match(html, /#version \{[^}]*opacity:\.9; background:rgba\(10,6,35,\.72\)/);
+  // Returning to the lobby must not force display:block over the flex layout.
+  assert.ok(!js.includes('menu.style.display = "block"'));
+});

@@ -1,9 +1,9 @@
 // Rendering: everything drawn on the canvas — parallax background,
 // platforms, enemies, boss, player, HUD and the win/lose screens.
 // Pure read of state.game; it never mutates gameplay state.
-import { LEVELS, PICKUPS, relationName } from "./config.js?v=1.18.0";
-import { state, W, H, GROUND } from "./state.js?v=1.18.0";
-import { save } from "./storage.js?v=1.18.0";
+import { LEVELS, PICKUPS, relationName } from "./config.js?v=1.18.1";
+import { state, W, H, GROUND } from "./state.js?v=1.18.1";
+import { save } from "./storage.js?v=1.18.1";
 
 let ctx = null;
 const sprites = {};

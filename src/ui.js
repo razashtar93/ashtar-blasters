@@ -4,9 +4,9 @@
 // gameplay rules live in engine.js. Functions that need engine or
 // audio behavior receive it as injected dependencies from main.js,
 // which keeps this module free of import cycles.
-import { HEROES, LEVELS, DIFFICULTIES, MODES, relationName } from "./config.js?v=1.18.0";
-import { state, W } from "./state.js?v=1.18.0";
-import { save, settings, saveSetting } from "./storage.js?v=1.18.0";
+import { HEROES, LEVELS, DIFFICULTIES, MODES, relationName } from "./config.js?v=1.18.1";
+import { state, W } from "./state.js?v=1.18.1";
+import { save, settings, saveSetting } from "./storage.js?v=1.18.1";
 
 export function buildMenu() {
   const heroesEl = document.getElementById("heroes");

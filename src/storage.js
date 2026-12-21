@@ -2,8 +2,8 @@
 // localStorage. This module is imported before the menu is built, so
 // `save` and `settings` are always initialized before anything reads
 // them (a past bug crashed the menu by reading them too early).
-import { LEVELS } from "./config.js?v=1.18.0";
-import { state } from "./state.js?v=1.18.0";
+import { LEVELS } from "./config.js?v=1.18.1";
+import { state } from "./state.js?v=1.18.1";
 
 // Fall back to a no-op store outside the browser (e.g. Node tests).
 const store = typeof localStorage !== "undefined"

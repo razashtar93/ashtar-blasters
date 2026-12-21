@@ -58,7 +58,13 @@
   .ctl button:active { background:rgba(250,204,21,.65); color:#111; }
   #moveStick, #aimStick { pointer-events:auto; position:relative; width:118px; height:118px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(56,189,248,.16); touch-action:none; backdrop-filter:blur(2px); box-shadow:inset 0 0 26px rgba(255,255,255,.25); }
   #moveKnob, #aimKnob { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:2px solid rgba(255,255,255,.7); background:rgba(56,189,248,.4); display:grid; place-items:center; font-size:27px; pointer-events:none; }
-   #version { position:fixed; bottom:6px; left:10px; z-index:65; pointer-events:none; font-size:12px; opacity:.65; }
+   #version { position:fixed; bottom:6px; left:10px; z-index:65; pointer-events:none; font-size:12px; opacity:.9; background:rgba(10,6,35,.72); padding:2px 8px; border-radius:999px; }
+  /* On a large screen the menu content is shorter than the viewport:
+     centre it instead of leaving the bottom half empty. Phone portrait
+     keeps the scrollable top-aligned layout. */
+  @media (min-width:700px) and (min-height:640px) {
+    #menu { display:flex; flex-direction:column; justify-content:safe center; }
+  }
   #muteBtn { position:absolute; top:10px; inset-inline-end:10px; z-index:6; width:48px; height:48px; border-radius:50%; border:2px solid rgba(255,255,255,.6); background:rgba(0,0,0,.35); font-size:22px; touch-action:none; }
   #sansaBtn { position:absolute; top:64px; inset-inline-start:10px; z-index:6; width:74px; height:74px; border-radius:50%; border:3px solid rgba(255,255,255,.6); background:rgba(220,38,38,.25); color:#fff; font-size:32px; touch-action:none; }
   #sansaBtn.ready { background:rgba(220,38,38,.75); animation:pulse 0.8s infinite alternate; }
@@ -104,7 +110,7 @@
       </div>
     </div>
     <button id="sansaBtn" style="display:none" aria-label="גשם כדורים">⚽</button>
-    <div id="version">גרסה 1.18.0</div>
+    <div id="version">גרסה 1.18.1</div>
       <div id="settingsModal" style="display:none"><div id="settingsCard">
         <button id="settingsClose" aria-label="סגור">✕</button>
         <h2>⚙️ הגדרות</h2>
@@ -148,6 +154,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="./src/main.js?v=1.18.0"></script>
+<script type="module" src="./src/main.js?v=1.18.1"></script>
 </body>
 </html>
