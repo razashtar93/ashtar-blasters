@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>אשתר בלסטרס FPS: בועות של פלדה 🎯</title>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100dvh; overflow:hidden; background:#0b0620; color:#fff;
+    font-family:system-ui,sans-serif; user-select:none; -webkit-user-select:none;
+    -webkit-touch-callout:none; touch-action:none; overscroll-behavior:none; }
+  #game { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .overlay { position:fixed; inset:0; z-index:20; background:rgba(8,4,28,.94); overflow-y:auto;
+    touch-action:pan-y; padding:14px; }
+  .overlay[hidden], [hidden] { display:none !important; }
+  h1 { text-align:center; margin:4px 0 2px; font-size:clamp(24px,4.5vw,42px); }
+  .sub { text-align:center; opacity:.85; margin:0 0 8px; }
+  h2 { margin:12px 0 6px; font-size:18px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
+  button { font:inherit; color:#fff; cursor:pointer; touch-action:manipulation; }
+  .card { border:3px solid transparent; border-radius:14px; padding:11px 8px; font-weight:800; background:#334155; }
+  .card small { display:block; font-weight:400; font-size:12.5px; margin-top:3px; opacity:.92; }
+  .card.sel { border-color:#fff; outline:3px solid #facc15; }
+  .card:disabled { opacity:.45; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .pill { border:2px solid #fff3; background:#ffffff22; border-radius:999px; padding:8px 16px; font-weight:700; }
+  .pill.sel { background:#facc15; color:#111; }
+  #playBar { position:sticky; bottom:0; display:flex; gap:10px; justify-content:center; align-items:center;
+    padding:14px 0 4px; background:linear-gradient(transparent, rgba(8,4,28,.97) 40%); }
+  #play { background:#22c55e; color:#052e16; border:0; border-radius:999px; padding:15px 54px; font-size:24px; font-weight:900; }
+  .ghost { background:#ffffff22; border:2px solid #fff5; border-radius:999px; padding:12px 20px; font-weight:800; }
+  #version { position:fixed; top:8px; left:10px; z-index:40; font-size:12px; background:rgba(8,4,28,.75);
+    padding:2px 9px; border-radius:999px; pointer-events:none; }
+  #bestLine { text-align:center; color:#facc15; font-weight:700; min-height:20px; }
+  .help { opacity:.85; font-size:14px; line-height:1.55; }
+  /* HUD */
+  #hud { position:fixed; inset:0; z-index:10; pointer-events:none; }
+  #crosshair { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:22px;
+    color:#fff; text-shadow:0 0 6px #000; }
+  #hitmark { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); font-size:20px; opacity:0; }
+  #hitmark.pop { animation:pop .35s ease-out; }
+  @keyframes pop { 0%{opacity:1; transform:translate(-50%,-50%) scale(1.5);} 100%{opacity:0; transform:translate(-50%,-70%) scale(1);} }
+  #vignette { position:absolute; inset:0; opacity:0; transition:opacity .25s;
+    background:radial-gradient(transparent 55%, rgba(220,38,38,.75)); }
+  .hudBox { position:absolute; background:rgba(0,0,0,.42); border-radius:12px; padding:7px 12px; font-weight:800; }
+  #scoreBox { top:34px; left:10px; }
+  #wave { top:78px; left:10px; font-size:14px; }
+  #hpBox { bottom:14px; left:14px; width:min(220px,34vw); }
+  #hpBar { height:16px; background:#0008; border-radius:8px; overflow:hidden; }
+  #hpFill { height:100%; width:100%; background:#22c55e; transition:width .2s; }
+  #shieldBar { height:7px; background:#0008; border-radius:4px; overflow:hidden; margin-top:4px; }
+  #shieldFill { height:100%; width:0%; background:#38bdf8; }
+  #ammoBox { bottom:14px; right:14px; text-align:center; }
+  #ammo { font-size:26px; direction:ltr; unicode-bidi:embed; }
+  #weaponName { font-size:13px; opacity:.9; }
+  #bossBar { top:12px; left:50%; transform:translateX(-50%); width:min(560px,72vw); text-align:center; }
+  #bossTrack { height:15px; background:#0009; border:2px solid #facc15; border-radius:8px; overflow:hidden; }
+  #bossFill { height:100%; width:100%; background:linear-gradient(90deg,#ef4444,#f97316); transition:width .2s; }
+  #banner { position:absolute; top:20%; left:50%; transform:translateX(-50%) scale(.9); text-align:center;
+    opacity:0; transition:.25s; pointer-events:none; width:94vw; }
+  #banner.show { opacity:1; transform:translateX(-50%) scale(1); }
+  #bannerTitle { font-size:clamp(24px,5vw,44px); font-weight:900; text-shadow:0 3px 14px #000; }
+  #bannerSub { font-size:clamp(15px,2.6vw,21px); text-shadow:0 2px 8px #000; }
+  /* Touch controls */
+  #touchUI { position:fixed; inset:0; z-index:15; pointer-events:none; }
+  #look { position:absolute; inset:0 0 0 42%; pointer-events:auto; touch-action:none; }
+  #stick { position:absolute; bottom:86px; left:18px; width:128px; height:128px; border-radius:50%;
+    border:2px solid #fff8; background:rgba(56,189,248,.16); pointer-events:auto; touch-action:none; }
+  #knob { position:absolute; left:50%; top:50%; width:58px; height:58px; border-radius:50%;
+    transform:translate(-50%,-50%); background:rgba(56,189,248,.45); border:2px solid #fff9;
+    display:grid; place-items:center; font-size:24px; pointer-events:none; }
+  .tbtn { position:absolute; pointer-events:auto; border-radius:50%; border:2px solid #fff8;
+    background:rgba(255,255,255,.18); font-weight:900; touch-action:none; }
+  .tbtn:active { background:rgba(250,204,21,.65); color:#111; }
+  #fire { bottom:96px; right:20px; width:96px; height:96px; font-size:30px; background:rgba(220,38,38,.4); }
+  #jump { bottom:206px; right:34px; width:64px; height:64px; font-size:26px; }
+  #reload { bottom:96px; right:130px; width:60px; height:60px; font-size:24px; }
+  #weapon { bottom:170px; right:122px; width:60px; height:60px; font-size:24px; }
+  #pauseBtn { top:10px; right:12px; width:48px; height:48px; font-size:20px; }
+  #sansaBtn { top:66px; right:12px; width:64px; height:64px; font-size:28px; overflow:hidden; }
+  #sansaBtn.ready { background:rgba(220,38,38,.8); animation:pulse .7s infinite alternate; }
+  @keyframes pulse { from{transform:scale(1);} to{transform:scale(1.13);} }
+  #sansaMeter { position:absolute; bottom:4px; left:8px; right:8px; height:7px; background:#0009; border-radius:4px; overflow:hidden; }
+  #sansaFill { height:100%; width:0%; background:#facc15; }
+  .panel { max-width:520px; margin:8vh auto; background:#1e1b4b; border:2px solid #fff4;
+    border-radius:20px; padding:22px; text-align:center; }
+  .panel button { margin:5px; }
+  label.chk { display:flex; gap:8px; align-items:center; font-weight:700; margin:10px 0; }
+  #devBtns { margin-top:14px; border-top:1px dashed #fff4; padding-top:10px; }
+  #devBtns button { background:#ffffff1c; border:1px solid #fff4; border-radius:10px; padding:7px 11px; margin:3px; }
+  @media (orientation:portrait) { #stick{bottom:120px;} #fire{bottom:130px;} #play{padding:13px 34px; font-size:21px;} .ghost{padding:10px 14px;} }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="version"></div>
+
+<div id="hud" hidden>
+  <div id="vignette"></div>
+  <div id="crosshair">＋</div><div id="hitmark">✕</div>
+  <div class="hudBox" id="scoreBox"><span id="score">ניקוד 0</span></div>
+  <div class="hudBox" id="wave"></div>
+  <div class="hudBox" id="bossBar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
+  <div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
+  <div class="hudBox" id="hpBox">❤️ <span id="hpText">100</span>
+    <div id="hpBar"><div id="hpFill"></div></div>
+    <div id="shieldBar"><div id="shieldFill"></div></div></div>
+  <div class="hudBox" id="ammoBox"><div id="ammo">24 / 24</div><div id="weaponName"></div></div>
+</div>
+
+<div id="touchUI" hidden>
+  <div id="look"></div>
+  <div id="stick"><div id="knob">🕹️</div></div>
+  <button class="tbtn" id="fire">🔥</button>
+  <button class="tbtn" id="jump">🦘</button>
+  <button class="tbtn" id="reload">🔄</button>
+  <button class="tbtn" id="weapon">🔫</button>
+  <button class="tbtn" id="pauseBtn">⏸️</button>
+  <button class="tbtn" id="sansaBtn">🐶<span id="sansaMeter"><span id="sansaFill" style="display:block"></span></span></button>
+</div>
+
+<section id="menu" class="overlay">
+  <h1>אשתר בלסטרס FPS 🎯</h1>
+  <p class="sub">בועות של פלדה, עכשיו בגוף ראשון · סאנסה עם גלימה תמיד באה לעזור 🐶</p>
+  <div id="bestLine"></div>
+  <h2>בחרו גיבור</h2><div class="grid" id="heroes"></div>
+  <h2>בחרו משימה</h2><div class="grid" id="missions"></div>
+  <label class="chk"><input type="checkbox" id="campaignTgl" checked /> משחק מלא: אוהד ← איתן ← רז</label>
+  <h2>רמת קושי</h2><div class="row" id="diffs"></div>
+  <p class="help">🖥️ מחשב: WASD תנועה · עכבר כוונת · קליק ירי · R טעינה · Shift ריצה · רווח קפיצה · 1/2/3 נשקים · Q סאנסה<br/>
+  📱 טלפון: סטיק שמאלי תנועה · גררו בצד ימין כדי להביט · 🔥 ירי · לרוחב הכי כיף</p>
+  <p class="help"><a href="../?v=1.18.1" style="color:#7dd3fc">← לגרסת הדו־ממד המקורית</a></p>
+  <div id="playBar">
+    <button id="settingsBtn" class="ghost">⚙️</button>
+    <button id="play">שחקו ▶</button>
+    <button id="fsBtn" class="ghost">מסך מלא</button>
+  </div>
+</section>
+
+<section id="pause" class="overlay" hidden>
+  <div class="panel"><h1>⏸️ הפסקה</h1>
+    <button id="resumeBtn" class="ghost">המשיכו ▶</button>
+    <button id="quitBtn" class="ghost">לתפריט 🏠</button>
+  </div>
+</section>
+
+<section id="end" class="overlay" hidden>
+  <div class="panel">
+    <h1 id="endTitle"></h1><div id="endStars" style="font-size:34px"></div>
+    <p id="endText"></p>
+    <button id="nextBtn" class="ghost">המשימה הבאה ⏩</button>
+    <button id="againBtn" class="ghost">שוב 🔁</button>
+    <button id="menuBtn" class="ghost">לתפריט 🏠</button>
+  </div>
+</section>
+
+<section id="settings" class="overlay" hidden>
+  <div class="panel" style="text-align:start">
+    <h1>⚙️ הגדרות</h1>
+    <label class="chk"><input type="checkbox" id="musicTgl" /> 🎵 מוזיקה קלאסית</label>
+    <label class="chk"><input type="checkbox" id="sfxTgl" /> 🔊 אפקטים</label>
+    <label class="chk">רגישות כוונת <input type="range" id="sens" min="0.4" max="2" step="0.1" /></label>
+    <p class="help">מוזיקה: רוסיני, ויוואלדי ובטהובן — הקלטות נחלת הכלל מ־Wikimedia Commons / Musopen.</p>
+    <div id="devBtns"><b>🛠️ מצב מפתח</b><br/>
+      <button data-dev="boss">קפוץ לבוס</button><button data-dev="win">מסך ניצחון</button>
+      <button data-dev="lose">מסך הפסד</button><button data-dev="sansa">מד סאנסה מלא</button>
+      <button data-dev="god">מצב אלוהים</button><button data-dev="unlock">פתח הכול</button>
+    </div>
+    <button id="settingsClose" class="ghost">סגור ✕</button>
+  </div>
+</section>
+
+<script type="module" src="./src/main.js?v=1.0.0"></script>
+</body>
+</html>
