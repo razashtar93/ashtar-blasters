@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>ניאון סטרייק: מבצע ליבת העיר 🎯</title>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<style>
+  /* Safe-area insets: nothing interactive may hide under the notch or the
+     front camera. Every fixed element adds env(safe-area-inset-*) to its
+     offset. Touch buttons sit on the spaced grid from config TOUCH_LAYOUT. */
+  :root {
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100dvh; overflow: hidden; background: #070b1a; color: #fff;
+    font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  [hidden] { display: none !important; }
+  .overlay { position: fixed; inset: 0; z-index: 20; overflow-y: auto; touch-action: pan-y;
+    background: linear-gradient(160deg, rgba(7,11,26,.96), rgba(40,10,50,.96));
+    padding: calc(var(--sat) + 16px) calc(var(--sar) + 16px)
+             calc(var(--sab) + 16px) calc(var(--sal) + 16px); }
+  h1 { text-align: center; margin: 6px 0 2px; font-size: clamp(26px, 5vw, 46px);
+    text-shadow: 0 0 18px #22d3ee, 0 0 42px #e879f9; }
+  .sub { text-align: center; opacity: .88; margin: 0 0 10px; }
+  h2 { margin: 14px 0 7px; font-size: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 9px; }
+  button { font: inherit; color: #fff; cursor: pointer; touch-action: manipulation; }
+  .card { border: 3px solid transparent; border-radius: 14px; padding: 12px 9px;
+    font-weight: 800; background: #1e2a4a; text-align: right; }
+  .card small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 4px; opacity: .92; }
+  .card.sel { border-color: #22d3ee; outline: 2px solid #e879f9; }
+  .card:disabled { opacity: .42; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { border: 2px solid #fff3; background: #ffffff1c; border-radius: 999px;
+    padding: 8px 18px; font-weight: 700; }
+  .pill.sel { background: #22d3ee; color: #06202b; }
+  #playBar { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: center;
+    align-items: center; padding: 16px 0 6px;
+    background: linear-gradient(transparent, rgba(7,11,26,.97) 42%); }
+  #playBtn { background: linear-gradient(90deg, #22d3ee, #e879f9); color: #0b0620; border: 0;
+    border-radius: 999px; padding: 15px 56px; font-size: 24px; font-weight: 900; }
+  .ghost { background: #ffffff1c; border: 2px solid #fff5; border-radius: 999px;
+    padding: 12px 20px; font-weight: 800; }
+  #version { position: fixed; z-index: 40; pointer-events: none; font-size: 12px;
+    top: calc(var(--sat) + 8px); left: calc(var(--sal) + 10px);
+    background: rgba(7,11,26,.78); padding: 2px 10px; border-radius: 999px; }
+  #bestLine { text-align: center; color: #facc15; font-weight: 700; min-height: 20px; }
+  .help { opacity: .88; font-size: 14px; line-height: 1.6; }
+  .panel { max-width: 520px; margin: 7vh auto; background: #141b36; border: 2px solid #22d3ee55;
+    border-radius: 20px; padding: 22px; text-align: center; }
+  .panel button { margin: 5px; }
+  label.chk { display: flex; gap: 9px; align-items: center; font-weight: 700; margin: 12px 0; }
+  input[type=range] { width: 100%; }
+  #devBtns { margin-top: 14px; border-top: 1px dashed #fff4; padding-top: 10px; }
+  #devBtns button { background: #ffffff1c; border: 1px solid #fff4; border-radius: 10px;
+    padding: 7px 11px; margin: 3px; }
+  /* ---------- HUD (all offsets include safe-area) ---------- */
+  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    font-size: 20px; color: #a5f3fc; text-shadow: 0 0 6px #000; }
+  #hitmark { position: absolute; left: 50%; top: 45.5%; transform: translate(-50%,-50%);
+    font-size: 22px; font-weight: 900; opacity: 0; text-shadow: 0 0 8px #000; }
+  #hitmark.pop { animation: pop .35s ease-out; }
+  @keyframes pop { 0% { opacity: 1; transform: translate(-50%,-50%) scale(1.5); }
+                   100% { opacity: 0; transform: translate(-50%,-75%) scale(1); } }
+  #vignette { position: absolute; inset: 0; opacity: 0; transition: opacity .2s;
+    background: radial-gradient(transparent 52%, rgba(220,38,38,.8)); }
+  .hudBox { position: absolute; background: rgba(4,8,20,.55); border: 1px solid #22d3ee44;
+    border-radius: 12px; padding: 6px 12px; font-weight: 800; }
+  #objectiveBox { top: calc(var(--sat) + 10px); left: 50%; transform: translateX(-50%);
+    max-width: min(620px, 62vw); text-align: center; font-size: clamp(13px, 2.2vw, 17px); }
+  #channelWrap { height: 9px; background: #000a; border-radius: 5px; overflow: hidden; margin-top: 5px; }
+  #channelFill { height: 100%; width: 0%; background: #22d3ee; transition: width .15s; }
+  #scoreBox { top: calc(var(--sat) + 38px); left: calc(var(--sal) + 10px); font-size: 15px; }
+  #bossWrap { position: absolute; top: calc(var(--sat) + 96px); left: 50%; transform: translateX(-50%);
+    width: min(520px, 58vw); text-align: center; }
+  #bossTrack { height: 14px; background: #000a; border: 2px solid #facc15;
+    border-radius: 8px; overflow: hidden; }
+  #bossFill { height: 100%; width: 100%; background: linear-gradient(90deg, #ef4444, #f97316);
+    transition: width .2s; }
+  #hpBox { bottom: calc(var(--sab) + 12px); left: calc(var(--sal) + 12px);
+    width: min(210px, 32vw); }
+  #hpBar { height: 15px; background: #000a; border-radius: 8px; overflow: hidden; }
+  #hpFill { height: 100%; width: 100%; background: #22c55e; transition: width .2s; }
+  #ammoBox { bottom: calc(var(--sab) + 12px); right: calc(var(--sar) + 12px);
+    text-align: center; min-width: 104px; }
+  #ammoNum { font-size: 24px; direction: ltr; unicode-bidi: embed; }
+  #weaponName { font-size: 13px; opacity: .92; }
+  #banner { position: absolute; top: 21%; left: 50%; transform: translateX(-50%) scale(.94);
+    text-align: center; opacity: 0; transition: .25s; width: min(92vw, 760px); }
+  #banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  #bannerTitle { font-size: clamp(23px, 4.6vw, 42px); font-weight: 900; text-shadow: 0 3px 16px #000; }
+  #bannerSub { font-size: clamp(14px, 2.4vw, 20px); text-shadow: 0 2px 10px #000; }
+  #marker { position: absolute; transform: translate(-50%,-50%); text-align: center;
+    color: #facc15; font-size: 19px; text-shadow: 0 0 8px #000; }
+  #markerDist { display: block; font-size: 11px; font-weight: 800; }
+  /* ---------- Touch controls: spaced grid, safe-area offsets ---------- */
+  #touchUI { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+  #lookArea { position: absolute; top: 0; bottom: 0; right: 0; width: 55%;
+    pointer-events: auto; touch-action: none; }
+  #stick { position: absolute; width: 124px; height: 124px; border-radius: 50%;
+    left: calc(var(--sal) + 18px); bottom: calc(var(--sab) + 84px);
+    border: 2px solid #ffffff88; background: rgba(34,211,238,.14);
+    pointer-events: auto; touch-action: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; border-radius: 50%;
+    transform: translate(-50%,-50%); background: rgba(34,211,238,.45);
+    border: 2px solid #ffffff99; display: grid; place-items: center; font-size: 23px;
+    pointer-events: none; }
+  .tbtn { position: absolute; pointer-events: auto; border-radius: 50%;
+    border: 2px solid #ffffff88; background: rgba(255,255,255,.16);
+    font-weight: 900; touch-action: none; display: grid; place-items: center; }
+  .tbtn:active { background: rgba(34,211,238,.6); color: #06202b; }
+  #fireBtn   { right: calc(var(--sar) + 18px);  bottom: calc(var(--sab) + 84px);
+               width: 88px; height: 88px; font-size: 32px; background: rgba(220,38,38,.42); }
+  #jumpBtn   { right: calc(var(--sar) + 30px);  bottom: calc(var(--sab) + 188px);
+               width: 60px; height: 60px; font-size: 26px; }
+  #reloadBtn { right: calc(var(--sar) + 122px); bottom: calc(var(--sab) + 92px);
+               width: 56px; height: 56px; font-size: 24px; }
+  #weaponBtn { right: calc(var(--sar) + 122px); bottom: calc(var(--sab) + 164px);
+               width: 56px; height: 56px; font-size: 24px; }
+  #empBtn    { right: calc(var(--sar) + 30px);  bottom: calc(var(--sab) + 264px);
+               width: 56px; height: 56px; font-size: 25px; overflow: hidden; }
+  #empBtn.ready { background: rgba(34,211,238,.75); animation: pulse .7s infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+  #empMeter { position: absolute; bottom: 5px; left: 9px; right: 9px; height: 6px;
+    background: #000a; border-radius: 3px; overflow: hidden; }
+  #empFill { height: 100%; width: 100%; background: #facc15; }
+  #pauseBtn { top: calc(var(--sat) + 10px); right: calc(var(--sar) + 12px);
+    width: 48px; height: 48px; font-size: 20px; }
+  /* Portrait phones: smaller controls, same gaps, lifted above home bar. */
+  @media (orientation: portrait) {
+    #stick { width: 112px; height: 112px; bottom: calc(var(--sab) + 118px); }
+    #fireBtn { width: 80px; height: 80px; bottom: calc(var(--sab) + 118px); }
+    #jumpBtn { bottom: calc(var(--sab) + 214px); }
+    #reloadBtn { bottom: calc(var(--sab) + 126px); right: calc(var(--sar) + 112px); }
+    #weaponBtn { bottom: calc(var(--sab) + 198px); right: calc(var(--sar) + 112px); }
+    #empBtn { bottom: calc(var(--sab) + 290px); }
+    #objectiveBox { max-width: 78vw; }
+    #scoreBox { top: calc(var(--sat) + 74px); }
+    #playBtn { padding: 13px 36px; font-size: 21px; }
+  }
+  /* Short landscape phones: compact HUD so nothing crowds the centre. */
+  @media (orientation: landscape) and (max-height: 460px) {
+    #objectiveBox { font-size: 13px; padding: 4px 10px; }
+    #bossWrap { top: calc(var(--sat) + 86px); }
+    #banner { top: 17%; }
+    h1 { font-size: 27px; margin: 0; }
+    .sub { margin-bottom: 4px; font-size: 14px; }
+    h2 { margin: 8px 0 5px; font-size: 16px; }
+    .card { padding: 8px; }
+    .card small { display: none; }
+    .help { font-size: 12px; line-height: 1.45; margin: 8px 0 0; }
+    #playBtn { padding: 11px 44px; font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="version"></div>
+
+<div id="hud" hidden>
+  <div id="vignette"></div>
+  <div id="crosshair">＋</div>
+  <div id="hitmark">✕</div>
+  <div id="marker" hidden>◆<span id="markerDist"></span></div>
+  <div class="hudBox" id="objectiveBox">
+    <div id="objectiveText"></div>
+    <div id="channelWrap" hidden><div id="channelFill"></div></div>
+  </div>
+  <div class="hudBox" id="scoreBox">⭐ <span id="scoreNum">0</span> · 👾 <span id="enemiesNum">0</span></div>
+  <div id="bossWrap" hidden>
+    <div id="bossName"></div>
+    <div id="bossTrack"><div id="bossFill"></div></div>
+  </div>
+  <div class="hudBox" id="hpBox">
+    <div>❤️ <span id="hpNum">100</span></div>
+    <div id="hpBar"><div id="hpFill"></div></div>
+  </div>
+  <div class="hudBox" id="ammoBox">
+    <div id="ammoNum">30 / 30</div>
+    <div id="weaponName"></div>
+  </div>
+  <div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
+</div>
+
+<div id="touchUI" hidden>
+  <div id="lookArea"></div>
+  <div id="stick"><div id="knob">🕹️</div></div>
+  <button class="tbtn" id="fireBtn" aria-label="ירי">🔥</button>
+  <button class="tbtn" id="jumpBtn" aria-label="קפיצה">🦘</button>
+  <button class="tbtn" id="reloadBtn" aria-label="טעינה">🔄</button>
+  <button class="tbtn" id="weaponBtn" aria-label="החלפת נשק">🔫</button>
+  <button class="tbtn" id="empBtn" aria-label="פעימת EMP">⚡<span id="empMeter"><span id="empFill"></span></span></button>
+  <button class="tbtn" id="pauseBtn" aria-label="הפסקה">⏸️</button>
+</div>
+
+<section class="overlay" id="menu">
+  <h1>ניאון סטרייק 🎯</h1>
+  <p class="sub">מבצע ליבת העיר · הבינה המלאכותית VEX השתלטה על העיר — אתם הסוכן שמחזיר אותה</p>
+  <div id="bestLine"></div>
+  <h2>בחרו משימה</h2>
+  <div class="grid" id="missionGrid"></div>
+  <h2>רמת קושי</h2>
+  <div class="row" id="diffRow"></div>
+  <p class="help">
+    🖥️ מחשב: WASD תנועה · עכבר כוונת · קליק ירי · קליק ימני כוונת־זום · R טעינה ·
+    Shift ריצה · רווח קפיצה · 1/2/3 נשקים · Q פעימת EMP · Esc הפסקה<br>
+    📱 טלפון: סטיק שמאלי תנועה (עד הסוף = ריצה) · גררו בצד ימין כדי להביט ·
+    🔥 ירי · 🦘 קפיצה · ⚡ EMP · לרוחב הכי כיף
+  </p>
+  <div id="playBar">
+    <button id="playBtn">▶ שחקו</button>
+    <button class="ghost" id="settingsBtn">⚙️ הגדרות</button>
+    <button class="ghost" id="fullscreenBtn">⛶ מסך מלא</button>
+  </div>
+</section>
+
+<section class="overlay" id="settings" hidden>
+  <div class="panel">
+    <h2>⚙️ הגדרות</h2>
+    <label class="chk"><input type="checkbox" id="sfxChk"> אפקטי סאונד</label>
+    <label class="chk"><input type="checkbox" id="musicChk"> מוזיקה</label>
+    <label class="chk">רגישות כוונת</label>
+    <input type="range" id="sensRange" min="0.4" max="2" step="0.1">
+    <div id="devBtns">
+      <div>🛠️ מצב מפתח</div>
+      <button id="devSkip">דלג מטרה</button>
+      <button id="devBoss">קפוץ לבוס</button>
+      <button id="devWin">מסך ניצחון</button>
+      <button id="devGod">מצב אל</button>
+    </div>
+    <button class="ghost" id="settingsClose">✕ סגירה</button>
+  </div>
+</section>
+
+<section class="overlay" id="pause" hidden>
+  <div class="panel">
+    <h2>⏸️ הפסקה</h2>
+    <button class="ghost" id="resumeBtn">▶ המשך</button>
+    <button class="ghost" id="restartBtn">↻ התחל מחדש</button>
+    <button class="ghost" id="quitBtn">🏠 תפריט</button>
+  </div>
+</section>
+
+<section class="overlay" id="end" hidden>
+  <div class="panel">
+    <h2 id="endTitle"></h2>
+    <div id="endStars" style="font-size:34px"></div>
+    <p id="endStats"></p>
+    <button class="ghost" id="nextBtn">⏩ המשימה הבאה</button>
+    <button class="ghost" id="againBtn">↻ שחקו שוב</button>
+    <button class="ghost" id="menuBtn">🏠 תפריט</button>
+  </div>
+</section>
+
+<script type="module" src="./src/main.js?v=1.0.0"></script>
+</body>
+</html>
