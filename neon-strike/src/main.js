@@ -1,12 +1,12 @@
 // Composition root: wires storage, UI, input and engine; runs the frame loop.
-import { MISSIONS, VERSION } from './config.js?v=1.0.0';
-import { difficultyById, starsFor, nextMission } from './logic.js?v=1.0.0';
-import { state } from './state.js?v=1.0.0';
-import { loadSave, saveSave } from './storage.js?v=1.0.0';
-import { initAudio, stopMusic } from './audio.js?v=1.0.0';
-import { initInput, input, resetInput } from './input.js?v=1.0.0';
-import { createEngine } from './engine.js?v=1.0.0';
-import * as ui from './ui.js?v=1.0.0';
+import { MISSIONS, VERSION } from './config.js?v=1.0.1';
+import { difficultyById, starsFor, nextMission } from './logic.js?v=1.0.1';
+import { state } from './state.js?v=1.0.1';
+import { loadSave, saveSave } from './storage.js?v=1.0.1';
+import { initAudio, stopMusic, resumeMusic } from './audio.js?v=1.0.1';
+import { initInput, input, resetInput } from './input.js?v=1.0.1';
+import { createEngine } from './engine.js?v=1.0.1';
+import * as ui from './ui.js?v=1.0.1';
 
 // Saved progress/settings load before any menu code reads them.
 const save = loadSave();
@@ -60,6 +60,7 @@ function play() {
 function pauseGame() {
   if (state.screen !== 'playing') return;
   resetInput();
+  stopMusic();
   document.exitPointerLock?.();
   ui.show('paused');
   syncTouchUi();
@@ -68,6 +69,7 @@ function pauseGame() {
 ui.initUi({
   play,
   resume() {
+    resumeMusic();
     ui.show('playing');
     syncTouchUi();
     if (!input.touchMode) engine.requestLock();
@@ -122,6 +124,10 @@ initInput({
   onTouchMode: syncTouchUi,
 });
 
+// Switching apps / taking a call mid-fight pauses instead of resuming live.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseGame();
+});
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && state.screen === 'playing' && !input.touchMode) {
     pauseGame();

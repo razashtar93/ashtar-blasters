@@ -1,5 +1,5 @@
 // Pure game rules — no DOM, no Three.js. Unit tested in tests/logic.test.js.
-import { ENEMIES, DIFFICULTIES } from './config.js?v=1.0.0';
+import { ENEMIES, DIFFICULTIES } from './config.js?v=1.0.1';
 
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const dist2d = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);

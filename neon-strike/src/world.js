@@ -1,7 +1,7 @@
 // Three.js scene construction: mission arenas, props, enemy meshes, gun.
 // Pure presentation — no gameplay rules here.
 import * as THREE from 'three';
-import { ENEMIES } from './config.js?v=1.0.0';
+import { ENEMIES } from './config.js?v=1.0.1';
 
 const mat = (color, opts = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.25, ...opts });

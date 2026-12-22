@@ -1,6 +1,6 @@
 // Neon Strike content as data. Adding a mission/enemy/weapon is a new record
 // here; the engine reads these tables and does not change.
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 export const PLAYER = {
   maxHp: 100, speed: 7.2, sprintMul: 1.45, jumpVel: 6.4, gravity: 16,

@@ -1,6 +1,6 @@
 // DOM UI: menus, HUD, banners, settings. Game actions are injected by main.
-import { MISSIONS, DIFFICULTIES, VERSION } from './config.js?v=1.0.0';
-import { state } from './state.js?v=1.0.0';
+import { MISSIONS, DIFFICULTIES, VERSION } from './config.js?v=1.0.1';
+import { state } from './state.js?v=1.0.1';
 
 const $ = (id) => document.getElementById(id);
 let actions = null;

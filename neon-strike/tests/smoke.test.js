@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { loadSave, saveSave } from '../src/storage.js?v=1.0.0';
-import { state } from '../src/state.js?v=1.0.0';
+import { loadSave, saveSave } from '../src/storage.js?v=1.0.1';
+import { state } from '../src/state.js?v=1.0.1';
 
 test('storage: first visit and corrupt data fall back safely', () => {
   const empty = { getItem: () => null, setItem: () => {} };
@@ -33,4 +33,18 @@ test('every DOM id referenced by ui/main exists in index.html', () => {
 test('menu starts on menu screen with sane defaults', () => {
   assert.equal(state.screen, 'menu');
   assert.equal(state.campaign, true);
+});
+
+test('phone interruptions pause cleanly: hidden tab, cancelled touch, music', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const main = read('../src/main.js');
+  assert.ok(main.includes("addEventListener('visibilitychange'"));
+  assert.ok(main.includes('if (document.hidden) pauseGame();'));
+  assert.ok(main.includes('stopMusic();'), 'pause stops the music loop');
+  assert.ok(main.includes('resumeMusic();'), 'resume restarts the music loop');
+  const input = read('../src/input.js');
+  assert.ok(input.includes("addEventListener('touchcancel', () => off?.())"),
+    'a cancelled fire touch cannot leave firing stuck on');
+  assert.ok(input.includes("addEventListener('blur'"), 'blur clears held input');
+  assert.ok(read('../src/audio.js').includes('export function resumeMusic()'));
 });

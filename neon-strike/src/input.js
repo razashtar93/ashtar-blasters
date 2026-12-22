@@ -37,6 +37,7 @@ export function initInput(els, actions) {
     if (e.code === 'Escape' || e.code === 'KeyP') actions.pause();
   });
   addEventListener('keyup', (e) => { keys.delete(e.code); recomputeMove(); });
+  addEventListener('blur', () => resetInput());
 
   canvas.addEventListener('mousedown', (e) => {
     if (input.touchMode) return;
@@ -110,6 +111,7 @@ export function initInput(els, actions) {
   const bindHold = (el, on, off) => {
     el.addEventListener('touchstart', (e) => { e.preventDefault(); markTouch(); on(); }, { passive: false });
     el.addEventListener('touchend', (e) => { e.preventDefault(); off?.(); }, { passive: false });
+    el.addEventListener('touchcancel', () => off?.());
     el.addEventListener('mousedown', (e) => { e.preventDefault(); on(); });
     el.addEventListener('mouseup', () => off?.());
   };

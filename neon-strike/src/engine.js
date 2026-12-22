@@ -2,14 +2,14 @@
 // Rendering lives here too (Three.js) but scene *construction* is world.js
 // and all rules constants come from config/logic.
 import * as THREE from 'three';
-import { PLAYER, WEAPONS, ENEMIES, MISSIONS } from './config.js?v=1.0.0';
+import { PLAYER, WEAPONS, ENEMIES, MISSIONS } from './config.js?v=1.0.1';
 import {
   clamp, dist2d, shotDamage, enemyHp, killScore, expandSpawns,
   objectiveDone, channelStep, bossPhase, collideBoxes, clampToArena,
-} from './logic.js?v=1.0.0';
-import { buildArena, buildEnemyMesh, buildTerminal, buildCell, buildPickup, buildGun } from './world.js?v=1.0.0';
-import { input } from './input.js?v=1.0.0';
-import { sfx, startMusic, stopMusic } from './audio.js?v=1.0.0';
+} from './logic.js?v=1.0.1';
+import { buildArena, buildEnemyMesh, buildTerminal, buildCell, buildPickup, buildGun } from './world.js?v=1.0.1';
+import { input } from './input.js?v=1.0.1';
+import { sfx, startMusic, stopMusic } from './audio.js?v=1.0.1';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 

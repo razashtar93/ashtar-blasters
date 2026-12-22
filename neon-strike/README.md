@@ -8,7 +8,7 @@ TITAN boss), five enemy types with distinct behaviour, three weapons, an
 EMP pulse ability, pickups, and full desktop + phone controls.
 Player-facing text is Hebrew; development material is English.
 
-Live: https://razashtar93.github.io/ashtar-blasters/neon-strike/?v=1.0.0
+Live: https://razashtar93.github.io/ashtar-blasters/neon-strike/?v=1.0.1
 
 ## How to run
 

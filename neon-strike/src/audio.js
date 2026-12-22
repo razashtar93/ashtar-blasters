@@ -3,6 +3,7 @@
 let ctx = null;
 let master = null;
 let musicTimer = null;
+let musicBpm = null;
 let settings = { sfx: true, music: true };
 
 export function initAudio(nextSettings) {
@@ -66,6 +67,7 @@ const BASS = [55, 55, 65.4, 55, 49, 49, 73.4, 82.4];
 const ARP = [220, 261.6, 329.6, 440, 329.6, 261.6];
 export function startMusic(bpm) {
   stopMusic();
+  musicBpm = bpm;
   if (!ctx || !settings.music) return;
   let step = 0;
   const stepMs = (60 / bpm / 2) * 1000;
@@ -84,4 +86,8 @@ export function startMusic(bpm) {
 export function stopMusic() {
   if (musicTimer) clearInterval(musicTimer);
   musicTimer = null;
+}
+// Pause keeps the mission tempo so resume can restart the same loop.
+export function resumeMusic() {
+  if (musicBpm && !musicTimer) startMusic(musicBpm);
 }
