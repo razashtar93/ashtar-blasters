@@ -53,6 +53,27 @@ test("sprite assets referenced by the game exist on disk", () => {
     assert.ok(existsSync(new URL(`../assets/${name}.png`, import.meta.url)), name);
 });
 
+test("cartoon family sprites exist and are wired into config and render", async () => {
+  const { HEROES, LEVELS, SANSA_SPRITE } = await import("../src/config.js");
+  for (const hero of HEROES) {
+    assert.match(hero.sprite, /^assets\/heroes\/[a-z]+\.png$/, hero.id);
+    assert.ok(existsSync(new URL(`../${hero.sprite}`, import.meta.url)), hero.sprite);
+  }
+  for (const level of LEVELS) {
+    assert.match(level.bossSprite, /^assets\/bosses\/[a-z]+\.png$/, level.id);
+    assert.ok(existsSync(new URL(`../${level.bossSprite}`, import.meta.url)), level.bossSprite);
+  }
+  assert.ok(existsSync(new URL(`../${SANSA_SPRITE}`, import.meta.url)), SANSA_SPRITE);
+  // Menu cards show the hero sprite; gameplay flips by facing and
+  // keeps the template as a loading fallback.
+  assert.match(js, /heroImg/);
+  assert.match(js, /drawSprite\(state\.game\.hero\.sprite[^)]*state\.game\.face < 0\)/);
+  assert.match(js, /drawSprite\(state\.game\.level\.bossSprite/);
+  assert.match(js, /drawSprite\(SANSA_SPRITE/);
+  assert.match(js, /drawTemplate/);
+  assert.ok(!js.includes("טמפלייט, תמונה בהמשך"), "template placeholder text is gone");
+});
+
 test("movement stick is on the left, aim stick on the right", () => {
   assert.ok(html.indexOf('id="moveCtl"') < html.indexOf('id="aimCtl"'));
 });
@@ -223,4 +244,14 @@ test("menu centres on large screens; version label stays readable", () => {
   assert.match(html, /#version \{[^}]*opacity:\.9; background:rgba\(10,6,35,\.72\)/);
   // Returning to the lobby must not force display:block over the flex layout.
   assert.ok(!js.includes('menu.style.display = "block"'));
+});
+
+test("portrait menu fills the viewport, not the 16:9 stage strip", () => {
+  // In portrait the stage is only as tall as the 16:9 canvas, so a menu
+  // bound to it squeezes hero/level/difficulty choices into a short
+  // scroll box while most of the phone screen stays empty. The menu
+  // must go full-viewport in portrait, below the settings modal
+  // (z-index 70), with the version label moved clear of the Play bar.
+  assert.match(html, /@media \(orientation:portrait\) \{[^}]*#menu \{ position:fixed; inset:0; z-index:60;/s);
+  assert.match(html, /#version \{ bottom:auto; top:8px; \}/);
 });

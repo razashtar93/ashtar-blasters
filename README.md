@@ -12,8 +12,10 @@ is in English.
 
 Current state: playable demo. The secondary characters are drawn
 (dancing bears, a smurf-like biker gang, a space-ranger lookalike, a
-lion cub); heroes and bosses are named template figures until cartoon
-sprites are made from family photos. Source photos are never committed
+lion cub); since v2.0.0 heroes, bosses and Sansa use cartoon sprites
+drawn from family photos (`assets/heroes/`, `assets/bosses/`,
+`assets/sansa.png`), with the old template figures as a loading
+fallback. Source photos are never committed
 to this repository — only the drawn characters go in.
 
 ## How to play
@@ -67,7 +69,7 @@ in `src/config.js`.
 | `src/engine.js` | Gameplay simulation: player, enemies, boss attacks, Sansa, pickups, projectiles, win/lose |
 | `src/render.js` | Canvas drawing: parallax background, entities, HUD, win/lose screens |
 | `src/main.js` | Composition root: wires the modules together and runs the frame loop |
-| `assets/` | Secondary-character sprites (PNG with transparency) |
+| `assets/` | Character and enemy sprites (PNG with transparency) |
 | `tests/` | Node test suite (see below) |
 
 Dependency direction is one-way, with no import cycles:

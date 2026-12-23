@@ -1,9 +1,9 @@
 // Rendering: everything drawn on the canvas — parallax background,
 // platforms, enemies, boss, player, HUD and the win/lose screens.
 // Pure read of state.game; it never mutates gameplay state.
-import { LEVELS, PICKUPS, relationName } from "./config.js?v=1.18.1";
-import { state, W, H, GROUND } from "./state.js?v=1.18.1";
-import { save } from "./storage.js?v=1.18.1";
+import { HEROES, LEVELS, PICKUPS, SANSA_SPRITE, relationName } from "./config.js?v=2.0.0";
+import { state, W, H, GROUND } from "./state.js?v=2.0.0";
+import { save } from "./storage.js?v=2.0.0";
 
 let ctx = null;
 const sprites = {};
@@ -16,6 +16,14 @@ export function initRenderer(context) {
     const img = new Image();
     img.src = `./assets/${name}.png`;
     sprites[name] = img;
+  }
+  // Cartoon family characters (v2.0.0). Heroes face right in their
+  // sprite, bosses face left (toward the player), Sansa flies right.
+  const chars = [...HEROES.map(h => h.sprite), ...LEVELS.map(l => l.bossSprite), SANSA_SPRITE];
+  for (const path of chars) {
+    const img = new Image();
+    img.src = `./${path}?v=2.0.0`;
+    sprites[path] = img;
   }
 }
 // Template figure for heroes/bosses until cartoon sprites land.
@@ -30,6 +38,26 @@ function drawTemplate(x, y, color, name, scale = 1, emoji = "🦸") {
   ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui";
   ctx.fillText(name, 0, 24);
   ctx.restore();
+}
+
+// Draw a character sprite with its feet at (x, y), scaled to the
+// given height and flipped horizontally when needed. Returns false
+// while the image is still loading so callers can fall back to the
+// template figure.
+function drawSprite(path, x, y, height, flip = false) {
+  const img = sprites[path];
+  if (!img || !img.complete || !img.naturalWidth) return false;
+  const w = height * (img.naturalWidth / img.naturalHeight);
+  ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(img, -w / 2, -height, w, height);
+  ctx.restore();
+  return true;
+}
+function drawName(x, y, name) {
+  ctx.fillStyle = "#fff"; ctx.font = "bold 16px system-ui"; ctx.textAlign = "center";
+  ctx.shadowColor = "rgba(0,0,0,.7)"; ctx.shadowBlur = 4;
+  ctx.fillText(name, x, y);
+  ctx.shadowBlur = 0;
 }
 
 export function draw() {
@@ -110,20 +138,29 @@ export function draw() {
     for (const b of state.game.ballRain) ctx.fillText(b.emoji, b.x - camX, b.y);
   }
   if (state.game.sansa) {
-    ctx.save(); ctx.translate(state.game.sansa.x - camX, state.game.sansa.y);
-    ctx.fillStyle = "#dc2626";
-    ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-74, 20); ctx.lineTo(-18, 30); ctx.closePath(); ctx.fill();
-    ctx.font = "54px serif"; ctx.textAlign = "center"; ctx.fillText("🐶", 0, 18);
-    ctx.fillStyle = "#fff"; ctx.font = "bold 15px system-ui"; ctx.fillText("סאנסה!", 0, 46);
-    ctx.restore();
+    if (!drawSprite(SANSA_SPRITE, state.game.sansa.x - camX, state.game.sansa.y + 34, 84)) {
+      ctx.save(); ctx.translate(state.game.sansa.x - camX, state.game.sansa.y);
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-74, 20); ctx.lineTo(-18, 30); ctx.closePath(); ctx.fill();
+      ctx.font = "54px serif"; ctx.textAlign = "center"; ctx.fillText("🐶", 0, 18);
+      ctx.restore();
+    }
+    drawName(state.game.sansa.x - camX, state.game.sansa.y + 56, "סאנסה!");
   }
 
   if (state.game.boss && !state.game.won) {
+    const bossFlip = state.game.boss.charge > 0 && state.game.boss.chargeDir > 0;
     if (state.game.level.id === "eitan") {
+      ctx.save(); ctx.translate(state.game.boss.x - camX, state.game.boss.y + 16);
+      if (bossFlip) ctx.scale(-1, 1);
       ctx.font = "92px serif"; ctx.textAlign = "center";
-      ctx.fillText("🏍️", state.game.boss.x - camX, state.game.boss.y + 16);
+      ctx.fillText("🏍️", 0, 0);
+      ctx.restore();
     }
-    drawTemplate(state.game.boss.x - camX, state.game.boss.y - (state.game.level.id === "eitan" ? 34 : 0), state.game.level.bossColor, relationName(state.game.hero, state.game.level), 1.35, state.game.level.id === "eitan" ? "🪖" : "😈");
+    const bossBaseY = state.game.boss.y - (state.game.level.id === "eitan" ? 30 : 0);
+    if (!drawSprite(state.game.level.bossSprite, state.game.boss.x - camX, bossBaseY, 168, bossFlip))
+      drawTemplate(state.game.boss.x - camX, bossBaseY, state.game.level.bossColor, relationName(state.game.hero, state.game.level), 1.35, state.game.level.id === "eitan" ? "🪖" : "😈");
+    else drawName(state.game.boss.x - camX, bossBaseY + 22, relationName(state.game.hero, state.game.level));
     ctx.fillStyle = "#000a"; ctx.fillRect(W / 2 - 220, 48, 440, 20);
     ctx.fillStyle = "#ef4444"; ctx.fillRect(W / 2 - 216, 52, 432 * Math.max(0, state.game.boss.hp / state.game.boss.maxHp), 12);
     ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui"; ctx.textAlign = "center";
@@ -143,8 +180,13 @@ export function draw() {
     ctx.restore();
   }
   const px = state.game.x - camX;
-  if (state.game.hurtCd <= 0 || Math.floor(state.game.t * 12) % 2 === 0)
-    drawTemplate(px, state.game.y, state.game.hero.color, state.game.hero.name, state.game.crouch ? 0.5 : 0.74, "🦸");
+  if (state.game.hurtCd <= 0 || Math.floor(state.game.t * 12) % 2 === 0) {
+    // Taller heroes are older; little kids stay little.
+    const heroH = Math.min(122, 64 + state.game.hero.age * 4.5) * (state.game.crouch ? 0.62 : 1);
+    if (!drawSprite(state.game.hero.sprite, px, state.game.y, heroH, state.game.face < 0))
+      drawTemplate(px, state.game.y, state.game.hero.color, state.game.hero.name, state.game.crouch ? 0.5 : 0.74, "🦸");
+    else drawName(px, state.game.y - heroH - 8, state.game.hero.name);
+  }
   if (state.game.shield) {
     ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(px, state.game.y - 46, 46, 0, Math.PI * 2); ctx.stroke();
@@ -207,8 +249,11 @@ export function draw() {
       const stars = state.game.lives >= 4 ? 3 : state.game.lives >= 2 ? 2 : 1;
       ctx.font = "52px system-ui";
       ctx.fillText("⭐".repeat(stars) + "☆".repeat(3 - stars), W / 2, 292);
-      ctx.font = "64px system-ui";
-      ctx.fillText("🐶🦸", W / 2, 150);
+      if (!drawSprite(state.game.hero.sprite, W / 2 - 70, 168, 118) ||
+          !drawSprite(SANSA_SPRITE, W / 2 + 80, 168, 84)) {
+        ctx.font = "64px system-ui";
+        ctx.fillText("🐶🦸", W / 2, 150);
+      }
     }
     ctx.font = "24px system-ui";
     ctx.fillText(`הניקוד: ${state.game.score}${state.game.newRecord ? "  🎉 שיא חדש!" : `  ·  השיא: ${save.best}`}`, W / 2, state.game.won ? 340 : 272);

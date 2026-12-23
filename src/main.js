@@ -6,12 +6,12 @@
 //   storage <- audio, ui, render, engine
 //   input, ui, audio <- engine
 //   everything <- main
-import { state } from "./state.js?v=1.18.1";
-import { sfx, stopMusic, unlockAudio } from "./audio.js?v=1.18.1";
-import { initInput } from "./input.js?v=1.18.1";
-import { buildMenu, initSettings, initFullscreenButton, initBallRainButton } from "./ui.js?v=1.18.1";
-import { startGame, update, spawnConfetti, defeatBossIfDead } from "./engine.js?v=1.18.1";
-import { initRenderer, draw } from "./render.js?v=1.18.1";
+import { state } from "./state.js?v=2.0.0";
+import { sfx, stopMusic, unlockAudio } from "./audio.js?v=2.0.0";
+import { initInput } from "./input.js?v=2.0.0";
+import { buildMenu, initSettings, initFullscreenButton, initBallRainButton } from "./ui.js?v=2.0.0";
+import { startGame, update, spawnConfetti, defeatBossIfDead } from "./engine.js?v=2.0.0";
+import { initRenderer, draw } from "./render.js?v=2.0.0";
 
 const canvas = document.getElementById("game");
 const menu = document.getElementById("menu");

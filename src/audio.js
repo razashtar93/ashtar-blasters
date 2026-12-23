@@ -2,7 +2,7 @@
 // Everything is generated with WebAudio oscillators — no audio files.
 // Music patterns are data (MUSIC below); the final boss gets its own
 // original epic violin-metal arrangement in startEpicMusic().
-import { settings } from "./storage.js?v=1.18.1";
+import { settings } from "./storage.js?v=2.0.0";
 
 let audioCtx = null, musicTimer = null;
 

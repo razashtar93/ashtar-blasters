@@ -36,6 +36,7 @@
   #menu h2 { margin:6px 0 4px; font-size:17px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:7px; }
   button.card { border:3px solid transparent; border-radius:14px; padding:8px 5px; color:#fff; font:inherit; cursor:pointer; font-weight:700; }
+  .heroImg { height:74px; max-width:100%; object-fit:contain; pointer-events:none; }
   button.card small { display:block; font-weight:400; margin-top:2px; font-size:12px; }
   button.card.sel { border-color:#fff; outline:3px solid #facc15; }
   .row { display:flex; gap:7px; flex-wrap:wrap; margin:4px 0; }
@@ -73,6 +74,16 @@
   #sansaFill { height:100%; width:0%; background:#facc15; transition:width .2s; }
   #hint { text-align:center; opacity:.8; margin:5px 0 0; font-size:13px; }
   @media (orientation:portrait) {
+    /* The stage is a 16:9 strip in portrait, so a menu bound to it
+       squeezes every choice into a short scroll box with most of the
+       screen empty. The menu gets the full viewport instead; it is
+       hidden during gameplay and returns with the lobby. The version
+       label moves to the top corner, clear of the Play bar. */
+    #menu { position:fixed; inset:0; z-index:60; border-radius:0; padding:36px 14px 14px; }
+    #playBar { flex-wrap:wrap; }
+    #play { padding:11px 34px; font-size:20px; }
+    #fsBtn { padding:10px 16px; font-size:15px; }
+    #version { bottom:auto; top:8px; }
     .stickUp { position:absolute; top:0; left:50%; transform:translateX(-50%); font-size:26px; line-height:1.15; padding:0 6px; border-radius:999px; background:rgba(250,204,21,.92); box-shadow:0 2px 8px rgba(0,0,0,.45); z-index:2; pointer-events:none; }
   .ctl button { width:52px; height:52px; font-size:21px; }
     #moveStick, #aimStick { width:92px; height:92px; }
@@ -80,6 +91,7 @@
     #sansaMeter { top:72px; width:50px; }
   }
   @media (orientation:landscape) and (max-height:500px) {
+    .heroImg { height:52px; }
     h1, #sub, #hint { display:none; }
     body { padding:0; }
     #wrap { width:100vw; }
@@ -110,7 +122,7 @@
       </div>
     </div>
     <button id="sansaBtn" style="display:none" aria-label="גשם כדורים">⚽</button>
-    <div id="version">גרסה 1.18.1</div>
+    <div id="version">גרסה 2.0.0</div>
       <div id="settingsModal" style="display:none"><div id="settingsCard">
         <button id="settingsClose" aria-label="סגור">✕</button>
         <h2>⚙️ הגדרות</h2>
@@ -155,6 +167,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="./src/main.js?v=1.18.1"></script>
+<script type="module" src="./src/main.js?v=2.0.0"></script>
 </body>
 </html>

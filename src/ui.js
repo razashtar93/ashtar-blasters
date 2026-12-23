@@ -4,9 +4,9 @@
 // gameplay rules live in engine.js. Functions that need engine or
 // audio behavior receive it as injected dependencies from main.js,
 // which keeps this module free of import cycles.
-import { HEROES, LEVELS, DIFFICULTIES, MODES, relationName } from "./config.js?v=1.18.1";
-import { state, W } from "./state.js?v=1.18.1";
-import { save, settings, saveSetting } from "./storage.js?v=1.18.1";
+import { HEROES, LEVELS, DIFFICULTIES, MODES, relationName } from "./config.js?v=2.0.0";
+import { state, W } from "./state.js?v=2.0.0";
+import { save, settings, saveSetting } from "./storage.js?v=2.0.0";
 
 export function buildMenu() {
   const heroesEl = document.getElementById("heroes");
@@ -16,7 +16,7 @@ export function buildMenu() {
     b.className = "card" + (hero === state.selHero ? " sel" : "");
     b.style.background = hero.color + "33";
     b.style.color = "#fff";
-    b.innerHTML = `<span style="font-size:30px">🦸</span><br>${hero.name} · ${hero.age}<small>${hero.title} · ${hero.ability}</small><small>טמפלייט, תמונה בהמשך</small>`;
+    b.innerHTML = `<img class="heroImg" src="./${hero.sprite}?v=2.0.0" alt="" onerror="this.outerHTML='<span style=font-size:30px>🦸</span>'"><br>${hero.name} · ${hero.age}<small>${hero.title} · ${hero.ability}</small>`;
     b.onclick = () => { state.selHero = hero; buildMenu(); };
     heroesEl.appendChild(b);
   }
