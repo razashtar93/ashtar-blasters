@@ -18,6 +18,13 @@ Game text is Hebrew; all development material is English.
   Space jump, 1/2/3 weapons, Esc pause.
 - Phone: left virtual stick moves, drag right side to look, big FIRE
   button, jump / reload / weapon / Sansa buttons. Landscape recommended.
+  Every fixed control/HUD element adds `env(safe-area-inset-*)` to its
+  offset (viewport-fit=cover) and touch buttons sit on the spaced
+  `TOUCH_LAYOUT` grid from config, mirrored in CSS; a test parses the CSS
+  and asserts grid match + no overlap at 844x390 and 390x844 with insets.
+- Characters: Pixar-style drawn sprites in `fps/assets/` — hero/mission
+  cards, HUD hero/boss portraits, Sansa button, and in-scene billboards
+  (`THREE.Sprite`) for bosses and Sansa, primitive models as fallback.
 - HUD: crosshair with hit marker, health bar, ammo, score, wave banner,
   boss bar, damage vignette, minimap-free (arenas are readable).
 
@@ -64,7 +71,8 @@ enemy or mission is a new record in `config.js`, not engine surgery.
 ## Testing
 
 `node --test fps/tests/` — pure-logic tests, module-structure tests
-(acyclic imports, version consistency), and a headless DOM smoke test
+(acyclic imports, version consistency), safe-area/touch-layout and
+character-asset tests, and a headless DOM smoke test
 that boots the page scripts with Three.js stubbed, starts a mission,
 simulates frames, and reaches victory/defeat screens.
 The 2D game suite (`node --test tests/`) must stay green; the FPS lives

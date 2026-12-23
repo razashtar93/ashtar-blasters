@@ -11,13 +11,25 @@
 { "imports": { "three": "./vendor/three.module.min.js" } }
 </script>
 <style>
+  /* Safe-area insets: nothing interactive may hide under the notch or the
+     front camera. Every fixed element adds env(safe-area-inset-*) to its
+     offset. Touch buttons sit on the spaced grid from config TOUCH_LAYOUT
+     (same approach as neon-strike). */
+  :root {
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100dvh; overflow:hidden; background:#0b0620; color:#fff;
     font-family:system-ui,sans-serif; user-select:none; -webkit-user-select:none;
     -webkit-touch-callout:none; touch-action:none; overscroll-behavior:none; }
   #game { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
   .overlay { position:fixed; inset:0; z-index:20; background:rgba(8,4,28,.94); overflow-y:auto;
-    touch-action:pan-y; padding:14px; }
+    touch-action:pan-y;
+    padding:calc(var(--sat) + 14px) calc(var(--sar) + 14px)
+            calc(var(--sab) + 14px) calc(var(--sal) + 14px); }
   .overlay[hidden], [hidden] { display:none !important; }
   h1 { text-align:center; margin:4px 0 2px; font-size:clamp(24px,4.5vw,42px); }
   .sub { text-align:center; opacity:.85; margin:0 0 8px; }
@@ -27,15 +39,18 @@
   .card { border:3px solid transparent; border-radius:14px; padding:11px 8px; font-weight:800; background:#334155; }
   .card small { display:block; font-weight:400; font-size:12.5px; margin-top:3px; opacity:.92; }
   .card.sel { border-color:#fff; outline:3px solid #facc15; }
+  .card img.sprite { display:block; width:76px; height:92px; object-fit:contain;
+    margin:0 auto 4px; filter:drop-shadow(0 4px 6px rgba(0,0,0,.45)); pointer-events:none; }
+  .card.mission img.sprite { width:58px; height:68px; }
   .card:disabled { opacity:.45; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .pill { border:2px solid #fff3; background:#ffffff22; border-radius:999px; padding:8px 16px; font-weight:700; }
   .pill.sel { background:#facc15; color:#111; }
   #playBar { position:sticky; bottom:0; display:flex; gap:10px; justify-content:center; align-items:center;
-    padding:14px 0 4px; background:linear-gradient(transparent, rgba(8,4,28,.97) 40%); }
+    padding:14px 0 calc(var(--sab) + 4px); background:linear-gradient(transparent, rgba(8,4,28,.97) 40%); }
   #play { background:#22c55e; color:#052e16; border:0; border-radius:999px; padding:15px 54px; font-size:24px; font-weight:900; }
   .ghost { background:#ffffff22; border:2px solid #fff5; border-radius:999px; padding:12px 20px; font-weight:800; }
-  #version { position:fixed; top:8px; left:10px; z-index:40; font-size:12px; background:rgba(8,4,28,.75);
+  #version { position:fixed; top:calc(var(--sat) + 8px); left:calc(var(--sal) + 10px); z-index:40; font-size:12px; background:rgba(8,4,28,.75);
     padding:2px 9px; border-radius:999px; pointer-events:none; }
   #bestLine { text-align:center; color:#facc15; font-weight:700; min-height:20px; }
   .help { opacity:.85; font-size:14px; line-height:1.55; }
@@ -49,41 +64,58 @@
   #vignette { position:absolute; inset:0; opacity:0; transition:opacity .25s;
     background:radial-gradient(transparent 55%, rgba(220,38,38,.75)); }
   .hudBox { position:absolute; background:rgba(0,0,0,.42); border-radius:12px; padding:7px 12px; font-weight:800; }
-  #scoreBox { top:34px; left:10px; }
-  #wave { top:78px; left:10px; font-size:14px; }
-  #hpBox { bottom:14px; left:14px; width:min(220px,34vw); }
+  #scoreBox { top:calc(var(--sat) + 36px); left:calc(var(--sal) + 10px); }
+  #wave { top:calc(var(--sat) + 80px); left:calc(var(--sal) + 10px); font-size:14px; }
+  #hpBox { bottom:calc(var(--sab) + 12px); left:calc(var(--sal) + 12px); width:min(220px,34vw); }
+  #heroPortrait { width:34px; height:40px; object-fit:contain; vertical-align:middle;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
   #hpBar { height:16px; background:#0008; border-radius:8px; overflow:hidden; }
   #hpFill { height:100%; width:100%; background:#22c55e; transition:width .2s; }
   #shieldBar { height:7px; background:#0008; border-radius:4px; overflow:hidden; margin-top:4px; }
   #shieldFill { height:100%; width:0%; background:#38bdf8; }
-  #ammoBox { bottom:14px; right:14px; text-align:center; }
+  #ammoBox { bottom:calc(var(--sab) + 12px); right:calc(var(--sar) + 12px); text-align:center; min-width:104px; }
   #ammo { font-size:26px; direction:ltr; unicode-bidi:embed; }
   #weaponName { font-size:13px; opacity:.9; }
-  #bossBar { top:12px; left:50%; transform:translateX(-50%); width:min(560px,72vw); text-align:center; }
+  #bossBar { top:calc(var(--sat) + 10px); left:50%; transform:translateX(-50%);
+    width:min(520px,56vw); text-align:center; }
+  #bossInner { display:flex; align-items:center; gap:10px; }
+  #bossPortrait { width:44px; height:52px; object-fit:contain; flex:none;
+    filter:drop-shadow(0 2px 4px rgba(0,0,0,.55)); }
+  #bossMain { flex:1; min-width:0; }
   #bossTrack { height:15px; background:#0009; border:2px solid #facc15; border-radius:8px; overflow:hidden; }
   #bossFill { height:100%; width:100%; background:linear-gradient(90deg,#ef4444,#f97316); transition:width .2s; }
   #banner { position:absolute; top:20%; left:50%; transform:translateX(-50%) scale(.9); text-align:center;
-    opacity:0; transition:.25s; pointer-events:none; width:94vw; }
+    opacity:0; transition:.25s; pointer-events:none; width:min(88vw,760px); }
   #banner.show { opacity:1; transform:translateX(-50%) scale(1); }
   #bannerTitle { font-size:clamp(24px,5vw,44px); font-weight:900; text-shadow:0 3px 14px #000; }
   #bannerSub { font-size:clamp(15px,2.6vw,21px); text-shadow:0 2px 8px #000; }
   /* Touch controls */
   #touchUI { position:fixed; inset:0; z-index:15; pointer-events:none; }
-  #look { position:absolute; inset:0 0 0 42%; pointer-events:auto; touch-action:none; }
-  #stick { position:absolute; bottom:86px; left:18px; width:128px; height:128px; border-radius:50%;
+  #look { position:absolute; top:0; bottom:0; right:0; width:55%; pointer-events:auto; touch-action:none; }
+  #stick { position:absolute; left:calc(var(--sal) + 18px); bottom:calc(var(--sab) + 84px);
+    width:124px; height:124px; border-radius:50%;
     border:2px solid #fff8; background:rgba(56,189,248,.16); pointer-events:auto; touch-action:none; }
   #knob { position:absolute; left:50%; top:50%; width:58px; height:58px; border-radius:50%;
     transform:translate(-50%,-50%); background:rgba(56,189,248,.45); border:2px solid #fff9;
     display:grid; place-items:center; font-size:24px; pointer-events:none; }
   .tbtn { position:absolute; pointer-events:auto; border-radius:50%; border:2px solid #fff8;
-    background:rgba(255,255,255,.18); font-weight:900; touch-action:none; }
+    background:rgba(255,255,255,.18); font-weight:900; touch-action:none;
+    display:grid; place-items:center; padding:0; }
   .tbtn:active { background:rgba(250,204,21,.65); color:#111; }
-  #fire { bottom:96px; right:20px; width:96px; height:96px; font-size:30px; background:rgba(220,38,38,.4); }
-  #jump { bottom:206px; right:34px; width:64px; height:64px; font-size:26px; }
-  #reload { bottom:96px; right:130px; width:60px; height:60px; font-size:24px; }
-  #weapon { bottom:170px; right:122px; width:60px; height:60px; font-size:24px; }
-  #pauseBtn { top:10px; right:12px; width:48px; height:48px; font-size:20px; }
-  #sansaBtn { top:66px; right:12px; width:64px; height:64px; font-size:28px; overflow:hidden; }
+  #fire { right:calc(var(--sar) + 18px); bottom:calc(var(--sab) + 68px);
+    width:80px; height:80px; font-size:32px; background:rgba(220,38,38,.42); }
+  #jump { right:calc(var(--sar) + 30px); bottom:calc(var(--sab) + 160px);
+    width:56px; height:56px; font-size:26px; }
+  #reload { right:calc(var(--sar) + 122px); bottom:calc(var(--sab) + 76px);
+    width:56px; height:56px; font-size:24px; }
+  #weapon { right:calc(var(--sar) + 122px); bottom:calc(var(--sab) + 144px);
+    width:56px; height:56px; font-size:24px; }
+  #pauseBtn { top:calc(var(--sat) + 8px); right:calc(var(--sar) + 12px);
+    width:56px; height:56px; font-size:22px; }
+  #sansaBtn { right:calc(var(--sar) + 26px); bottom:calc(var(--sab) + 224px);
+    width:60px; height:60px; font-size:28px; overflow:hidden; }
+  #sansaBtn img { position:absolute; inset:0; width:100%; height:100%;
+    object-fit:cover; object-position:50% 30%; border-radius:50%; pointer-events:none; }
   #sansaBtn.ready { background:rgba(220,38,38,.8); animation:pulse .7s infinite alternate; }
   @keyframes pulse { from{transform:scale(1);} to{transform:scale(1.13);} }
   #sansaMeter { position:absolute; bottom:4px; left:8px; right:8px; height:7px; background:#0009; border-radius:4px; overflow:hidden; }
@@ -94,7 +126,29 @@
   label.chk { display:flex; gap:8px; align-items:center; font-weight:700; margin:10px 0; }
   #devBtns { margin-top:14px; border-top:1px dashed #fff4; padding-top:10px; }
   #devBtns button { background:#ffffff1c; border:1px solid #fff4; border-radius:10px; padding:7px 11px; margin:3px; }
-  @media (orientation:portrait) { #stick{bottom:120px;} #fire{bottom:130px;} #play{padding:13px 34px; font-size:21px;} .ghost{padding:10px 14px;} }
+  /* Portrait phones: same spaced grid, lifted above the home bar. */
+  @media (orientation:portrait) {
+    #stick { width:112px; height:112px; bottom:calc(var(--sab) + 118px); }
+    #fire { width:80px; height:80px; bottom:calc(var(--sab) + 118px); }
+    #jump { bottom:calc(var(--sab) + 214px); }
+    #reload { right:calc(var(--sar) + 112px); bottom:calc(var(--sab) + 126px); }
+    #weapon { right:calc(var(--sar) + 112px); bottom:calc(var(--sab) + 198px); }
+    #sansaBtn { bottom:calc(var(--sab) + 290px); }
+    #bossBar { width:min(520px,64vw); }
+    #scoreBox { top:calc(var(--sat) + 36px); }
+    #play { padding:13px 34px; font-size:21px; } .ghost { padding:10px 14px; }
+  }
+  /* Short landscape phones: compact menu/HUD so nothing crowds the centre. */
+  @media (orientation:landscape) and (max-height:460px) {
+    h1 { font-size:27px; margin:0; } .sub { margin-bottom:4px; font-size:14px; }
+    h2 { margin:8px 0 5px; font-size:16px; }
+    .card { padding:7px 6px; } .card small { display:none; }
+    .card img.sprite { width:44px; height:52px; }
+    .card.mission img.sprite { width:36px; height:42px; }
+    .help { font-size:12px; line-height:1.45; }
+    #play { padding:11px 44px; font-size:21px; }
+    #banner { top:16%; }
+  }
 </style>
 </head>
 <body>
@@ -106,9 +160,12 @@
   <div id="crosshair">＋</div><div id="hitmark">✕</div>
   <div class="hudBox" id="scoreBox"><span id="score">ניקוד 0</span></div>
   <div class="hudBox" id="wave"></div>
-  <div class="hudBox" id="bossBar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
+  <div class="hudBox" id="bossBar" hidden><div id="bossInner">
+    <img id="bossPortrait" alt="" hidden />
+    <div id="bossMain"><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
+  </div></div>
   <div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
-  <div class="hudBox" id="hpBox">❤️ <span id="hpText">100</span>
+  <div class="hudBox" id="hpBox"><img id="heroPortrait" alt="" hidden /> ❤️ <span id="hpText">100</span>
     <div id="hpBar"><div id="hpFill"></div></div>
     <div id="shieldBar"><div id="shieldFill"></div></div></div>
   <div class="hudBox" id="ammoBox"><div id="ammo">24 / 24</div><div id="weaponName"></div></div>
@@ -117,12 +174,12 @@
 <div id="touchUI" hidden>
   <div id="look"></div>
   <div id="stick"><div id="knob">🕹️</div></div>
-  <button class="tbtn" id="fire">🔥</button>
-  <button class="tbtn" id="jump">🦘</button>
-  <button class="tbtn" id="reload">🔄</button>
-  <button class="tbtn" id="weapon">🔫</button>
-  <button class="tbtn" id="pauseBtn">⏸️</button>
-  <button class="tbtn" id="sansaBtn">🐶<span id="sansaMeter"><span id="sansaFill" style="display:block"></span></span></button>
+  <button class="tbtn" id="fire" aria-label="ירי">🔥</button>
+  <button class="tbtn" id="jump" aria-label="קפיצה">🦘</button>
+  <button class="tbtn" id="reload" aria-label="טעינה">🔄</button>
+  <button class="tbtn" id="weapon" aria-label="החלפת נשק">🔫</button>
+  <button class="tbtn" id="pauseBtn" aria-label="הפסקה">⏸️</button>
+  <button class="tbtn" id="sansaBtn" aria-label="סאנסה">🐶<img id="sansaImg" alt="" /><span id="sansaMeter"><span id="sansaFill" style="display:block"></span></span></button>
 </div>
 
 <section id="menu" class="overlay">
@@ -176,6 +233,6 @@
   </div>
 </section>
 
-<script type="module" src="./src/main.js?v=1.0.0"></script>
+<script type="module" src="./src/main.js?v=1.1.0"></script>
 </body>
 </html>

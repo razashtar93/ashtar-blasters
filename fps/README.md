@@ -6,7 +6,7 @@ three family bosses (Ohad, Eitan, Raz). No gore: enemies poof into
 stars and bosses surrender laughing. Game text is Hebrew; development
 material is English. See [DESIGN.md](DESIGN.md) for design/architecture.
 
-Live: https://razashtar93.github.io/ashtar-blasters/fps/?v=1.0.0
+Live: https://razashtar93.github.io/ashtar-blasters/fps/?v=1.1.0
 The original 2D game stays at the repo root.
 
 ## Controls
@@ -15,7 +15,14 @@ The original 2D game stays at the repo root.
   Shift sprint, Space jump, 1/2/3 weapons, Q call Sansa, Esc pause.
 - Phone: left stick move (push far to sprint), drag right side to look,
   🔥 fire, 🦘 jump, 🔄 reload, 🔫 weapon, 🐶 Sansa when the meter is full.
-  Landscape works best.
+  Landscape works best. All touch controls/HUD respect the safe-area
+  insets (notch/front camera) on a spaced grid (`TOUCH_LAYOUT` in
+  `src/config.js`, mirrored in CSS, overlap-tested at iPhone sizes).
+
+Heroes, bosses and Sansa use the Pixar-style drawn characters in
+`fps/assets/` (heroes/, bosses/, sansa.png): hero/mission cards and HUD
+portraits show them, bosses and Sansa appear in the 3D scene as billboard
+sprites, with the primitive models as load/failure fallback.
 
 ## Run locally
 
@@ -27,7 +34,7 @@ python3 -m http.server 8000
 ```
 
 Running the server from any other folder serves that folder instead.
-You should see the Hebrew hero/mission menu with "גרסה 1.0.0 · FPS".
+You should see the Hebrew hero/mission menu with "גרסה 1.1.0 · FPS".
 
 ## Tests
 
