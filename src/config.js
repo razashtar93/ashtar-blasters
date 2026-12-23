@@ -10,24 +10,31 @@ export const HEROES = [
   { id: "ori", sprite: "assets/heroes/ori.png", family: "ohad", name: "אורי", age: 3, title: "הבועות הענקיות", color: "#0891b2", ability: "בועות ענקיות", fireRate: 0.4, speed: 250, jump: 560, spread: 1, bubble: 16, noLose: true },
 ];
 
+// Per-level music: public-domain classical recordings (Musopen /
+// Wikimedia Commons), trimmed to loudness-normalized ~45s loops in
+// assets/music/. Both the compositions and the recordings are
+// public domain, so no credit is legally required; titles are kept
+// here (and in README.md) as a courtesy. Music plays through an
+// HTMLAudioElement (see audio.js), not WebAudio, so it is audible
+// on iPhone even with the silent switch on.
 export const LEVELS = [
   {
     id: "ohad", bossSprite: "assets/bosses/ohad.png", bossName: "אוהד", bossTitle: "מלך הגיטרה החשמלית",
     place: "הסלון שהפך לבמת רוק", sky: ["#312e81", "#7c2d12"], ground: "#451a03",
     enemies: ["bear"], bossColor: "#dc2626", bossHp: 95, killsToBoss: 10,
-    summon: ["bear"], music: [220, 220, 262, 330, 220, 220, 392, 330],
+    summon: ["bear"], music: { title: "Rossini — William Tell Overture finale (public domain)", src: "assets/music/rossini-loop.ogg" },
   },
   {
     id: "eitan", bossSprite: "assets/bosses/eitan.png", bossName: "איתן", bossTitle: "מלך האופנוע",
     place: "הכביש של כנופיית הדרדסים", sky: ["#0c4a6e", "#164e63"], ground: "#1f2937",
     enemies: ["smurf-biker", "smurf-biker", "bear"], bossColor: "#111827", bossHp: 130, killsToBoss: 12,
-    summon: ["smurf-biker"], music: [196, 247, 294, 247, 196, 247, 392, 294],
+    summon: ["smurf-biker"], music: { title: "Vivaldi — Summer, III. Presto (public domain)", src: "assets/music/vivaldi-loop.ogg" },
   },
   {
     id: "raz", bossSprite: "assets/bosses/raz.png", bossName: "רז", bossTitle: "הדוד המצחיק, הבוס האחרון",
     place: "מבצר הצעצועים של הדוד", sky: ["#4a044e", "#831843"], ground: "#3b0764",
     enemies: ["space-ranger", "lion"], bossColor: "#f97316", bossHp: 185, killsToBoss: 12,
-    summon: ["bear", "smurf-biker"], music: [165, 165, 196, 262, 165, 165, 330, 392],
+    summon: ["bear", "smurf-biker"], music: { title: "Beethoven — Symphony No. 5, I. Allegro con brio (public domain, Musopen)", src: "assets/music/beethoven5-loop.ogg" },
   },
 ];
 

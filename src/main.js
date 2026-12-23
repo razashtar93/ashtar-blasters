@@ -6,12 +6,12 @@
 //   storage <- audio, ui, render, engine
 //   input, ui, audio <- engine
 //   everything <- main
-import { state } from "./state.js?v=2.0.0";
-import { sfx, stopMusic, unlockAudio } from "./audio.js?v=2.0.0";
-import { initInput } from "./input.js?v=2.0.0";
-import { buildMenu, initSettings, initFullscreenButton, initBallRainButton } from "./ui.js?v=2.0.0";
-import { startGame, update, spawnConfetti, defeatBossIfDead } from "./engine.js?v=2.0.0";
-import { initRenderer, draw } from "./render.js?v=2.0.0";
+import { state } from "./state.js?v=2.1.0";
+import { sfx, startMusic, stopMusic, unlockAudio } from "./audio.js?v=2.1.0";
+import { initInput } from "./input.js?v=2.1.0";
+import { buildMenu, initSettings, initFullscreenButton, initBallRainButton } from "./ui.js?v=2.1.0";
+import { startGame, update, spawnConfetti, defeatBossIfDead } from "./engine.js?v=2.1.0";
+import { initRenderer, draw } from "./render.js?v=2.1.0";
 
 const canvas = document.getElementById("game");
 const menu = document.getElementById("menu");
@@ -28,13 +28,14 @@ document.getElementById("play").onclick = () => {
   startGame();
 };
 initFullscreenButton();
-initSettings({ sfx, stopMusic, unlockAudio, spawnConfetti });
+initSettings({ sfx, startMusic, stopMusic, unlockAudio, spawnConfetti });
 initBallRainButton({ sfx, defeatBossIfDead });
 initInput({
   canvas,
   // Tap on the end screen returns to the lobby.
   onCanvasTap: () => {
     if (state.game && (state.game.over || state.game.won)) {
+      stopMusic(); // already stopped at win/lose; belt and braces
       // Clear the inline display so the stylesheet layout applies
       // (flex-centred on large screens, block/scrollable on phones).
       state.game = null; menu.style.display = "";

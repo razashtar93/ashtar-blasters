@@ -4,9 +4,9 @@
 // gameplay rules live in engine.js. Functions that need engine or
 // audio behavior receive it as injected dependencies from main.js,
 // which keeps this module free of import cycles.
-import { HEROES, LEVELS, DIFFICULTIES, MODES, relationName } from "./config.js?v=2.0.0";
-import { state, W } from "./state.js?v=2.0.0";
-import { save, settings, saveSetting } from "./storage.js?v=2.0.0";
+import { HEROES, LEVELS, DIFFICULTIES, MODES, relationName } from "./config.js?v=2.1.0";
+import { state, W } from "./state.js?v=2.1.0";
+import { save, settings, saveSetting } from "./storage.js?v=2.1.0";
 
 export function buildMenu() {
   const heroesEl = document.getElementById("heroes");
@@ -16,7 +16,7 @@ export function buildMenu() {
     b.className = "card" + (hero === state.selHero ? " sel" : "");
     b.style.background = hero.color + "33";
     b.style.color = "#fff";
-    b.innerHTML = `<img class="heroImg" src="./${hero.sprite}?v=2.0.0" alt="" onerror="this.outerHTML='<span style=font-size:30px>🦸</span>'"><br>${hero.name} · ${hero.age}<small>${hero.title} · ${hero.ability}</small>`;
+    b.innerHTML = `<img class="heroImg" src="./${hero.sprite}?v=2.1.0" alt="" onerror="this.outerHTML='<span style=font-size:30px>🦸</span>'"><br>${hero.name} · ${hero.age}<small>${hero.title} · ${hero.ability}</small>`;
     b.onclick = () => { state.selHero = hero; buildMenu(); };
     heroesEl.appendChild(b);
   }
@@ -75,7 +75,7 @@ function refreshSettings() {
 
 // Wire the settings modal and dev-mode panel. `deps` provides the
 // audio and engine actions the buttons trigger.
-export function initSettings({ sfx, stopMusic, unlockAudio, spawnConfetti }) {
+export function initSettings({ sfx, startMusic, stopMusic, unlockAudio, spawnConfetti }) {
   document.getElementById("settingsBtn").addEventListener("pointerup", () => {
     document.getElementById("settingsModal").style.display = "grid";
     refreshSettings();
@@ -87,7 +87,7 @@ export function initSettings({ sfx, stopMusic, unlockAudio, spawnConfetti }) {
     if (e.target.id === "settingsModal") e.target.style.display = "none";
   });
   document.getElementById("setSound").onclick = () => { settings.sound = !settings.sound; saveSetting("sound", settings.sound); refreshSettings(); if (settings.sound) sfx("pickup"); };
-  document.getElementById("setMusic").onclick = () => { settings.music = !settings.music; saveSetting("music", settings.music); refreshSettings(); if (!settings.music) stopMusic(); };
+  document.getElementById("setMusic").onclick = () => { settings.music = !settings.music; saveSetting("music", settings.music); refreshSettings(); if (!settings.music) stopMusic(); else if (state.game && !state.game.won && !state.game.over) startMusic(state.game.level); };
   document.getElementById("setVibrate").onclick = () => { settings.vibrate = !settings.vibrate; saveSetting("vibrate", settings.vibrate); refreshSettings(); };
   document.getElementById("devToggle").onclick = () => {
     const panel = document.getElementById("devPanel");

@@ -1,10 +1,12 @@
-// Audio: synthesized sound effects and per-level music loops.
-// Everything is generated with WebAudio oscillators — no audio files.
-// Music patterns are data (MUSIC below); the final boss gets its own
-// original epic violin-metal arrangement in startEpicMusic().
-import { settings } from "./storage.js?v=2.0.0";
+// Audio: synthesized sound effects (WebAudio oscillators) plus
+// per-level music played from recorded loops in assets/music/.
+// Music deliberately goes through an HTMLAudioElement, not
+// WebAudio: iOS mutes WebAudio when the iPhone silent switch is
+// on, but media-element playback still sounds (same approach as
+// the FPS version). The track per level is data in config.js.
+import { settings } from "./storage.js?v=2.1.0";
 
-let audioCtx = null, musicTimer = null;
+let audioCtx = null, musicEl = null, musicSrc = null, pausedByVisibility = false;
 
 export function unlockAudio() {
   try {
@@ -40,89 +42,60 @@ export function sfx(kind) {
   } catch { /* no audio */ }
 }
 
-// Rich per-level music: lead melody + bass line + kick/hat drums, all
-// synthesized. Each level has its own tempo, wave and pattern.
-const MUSIC = {
-  ohad: { tempo: 215, wave: "sawtooth",
-    lead: [330, 0, 392, 494, 587, 0, 494, 392, 330, 0, 392, 494, 440, 392, 330, 0],
-    bass: [82, 82, 98, 82, 110, 110, 98, 82] },
-  eitan: { tempo: 165, wave: "square",
-    lead: [392, 494, 587, 494, 659, 587, 494, 392, 440, 494, 587, 784, 659, 587, 494, 0],
-    bass: [98, 98, 98, 123, 98, 98, 147, 123] },
-};
-function tone(freq, dur, type, vol, slideTo) {
-  const t = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-  osc.type = type; osc.frequency.setValueAtTime(freq, t);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-  gain.gain.setValueAtTime(vol, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  osc.connect(gain).connect(audioCtx.destination);
-  osc.start(t); osc.stop(t + dur + 0.02);
-}
-export function startMusic(level) {
-  stopMusic();
-  if (!settings.music) return;
-  unlockAudio();
+// One reused media element for all levels. It is created on the
+// first startMusic() call, which runs inside the Play-button
+// gesture (main.js -> engine.startGame), so iOS unlocks playback;
+// campaign level changes then just swap `src` on the already
+// unlocked element instead of creating a new one outside a gesture.
+function playMusicEl() {
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (level.id === "raz") { startEpicMusic(); return; }
-    const song = MUSIC[level.id] || MUSIC.ohad;
-    let step = 0;
-    const tick = () => {
-      const leadNote = song.lead[step % song.lead.length];
-      if (leadNote) tone(leadNote, 0.19, song.wave, 0.045);
-      if (step % 2 === 0) tone(song.bass[(step / 2) % song.bass.length | 0], 0.2, "triangle", 0.11);
-      if (step % 4 === 0) tone(150, 0.13, "sine", 0.13, 45); // kick
-      if (step % 4 === 2) tone(6000, 0.04, "square", 0.012); // hat
-      step++;
-    };
-    tick();
-    musicTimer = setInterval(tick, song.tempo);
-  } catch { /* no audio, game still works */ }
+    const result = musicEl.play();
+    // Autoplay policy / interrupted load: stay silent, game goes on.
+    if (result && result.catch) result.catch(() => {});
+  } catch { /* no music, game still works */ }
 }
-// Original epic violin-metal for the final boss: fast minor arpeggio lead
-// with vibrato over palm-muted chugs and a driving kick/hat pattern.
-function startEpicMusic() {
-  const lead = [440, 523, 659, 880, 784, 659, 523, 659, 440, 523, 659, 1047, 880, 784, 659, 587];
-  const chug = [110, 110, 110, 131, 110, 110, 98, 98];
-  let step = 0;
-  const tick = () => {
-    const t = audioCtx.currentTime;
-    // violin-ish lead: sawtooth + vibrato, lowpassed
-    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), filter = audioCtx.createBiquadFilter();
-    osc.type = "sawtooth";
-    osc.frequency.value = lead[step % lead.length];
-    const vib = audioCtx.createOscillator(), vibGain = audioCtx.createGain();
-    vib.frequency.value = 6; vibGain.gain.value = 6;
-    vib.connect(vibGain).connect(osc.frequency);
-    filter.type = "lowpass"; filter.frequency.value = 2600;
-    gain.gain.setValueAtTime(0.07, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    osc.connect(filter).connect(gain).connect(audioCtx.destination);
-    osc.start(t); vib.start(t); osc.stop(t + 0.17); vib.stop(t + 0.17);
-    // palm-muted guitar chug every other step
-    if (step % 2 === 0) {
-      const g = audioCtx.createOscillator(), gg = audioCtx.createGain();
-      g.type = "square"; g.frequency.value = chug[(step / 2) % chug.length | 0];
-      gg.gain.setValueAtTime(0.05, t);
-      gg.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-      g.connect(gg).connect(audioCtx.destination);
-      g.start(t); g.stop(t + 0.1);
+
+export function startMusic(level) {
+  if (!settings.music || !level || !level.music || !level.music.src
+      || typeof Audio === "undefined") { stopMusic(); return; }
+  try {
+    if (!musicEl) {
+      musicEl = new Audio();
+      musicEl.loop = true;
+      musicEl.preload = "auto";
+      musicEl.volume = 0.7;
     }
-    // kick on quarters, hat offbeat (noise burst)
-    if (step % 4 === 0) {
-      const k = audioCtx.createOscillator(), kg = audioCtx.createGain();
-      k.frequency.setValueAtTime(150, t);
-      k.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-      kg.gain.setValueAtTime(0.12, t);
-      kg.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-      k.connect(kg).connect(audioCtx.destination);
-      k.start(t); k.stop(t + 0.14);
+    const src = `./${level.music.src}?v=2.1.0`;
+    if (musicSrc !== src) {
+      musicSrc = src;
+      musicEl.src = src;
     }
-    step++;
-  };
-  tick();
-  musicTimer = setInterval(tick, 150);
+    // Seeking before metadata loads can throw; a fresh src starts
+    // at 0 anyway, and stopMusic() already rewound a reused track.
+    try { musicEl.currentTime = 0; } catch { /* not loaded yet */ }
+    pausedByVisibility = false;
+    playMusicEl();
+  } catch { /* no music, game still works */ }
 }
-export function stopMusic() { if (musicTimer) clearInterval(musicTimer); musicTimer = null; }
+
+export function stopMusic() {
+  pausedByVisibility = false;
+  if (musicEl) {
+    try { musicEl.pause(); musicEl.currentTime = 0; } catch { /* ignore */ }
+  }
+}
+
+// A media element keeps playing in a background tab (unlike the old
+// WebAudio timer, which the browser throttled), so pause it while
+// the page is hidden and resume only if we were the ones who paused.
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("visibilitychange", () => {
+    if (!musicEl) return;
+    if (document.hidden) {
+      if (!musicEl.paused) { pausedByVisibility = true; musicEl.pause(); }
+    } else if (pausedByVisibility && settings.music) {
+      pausedByVisibility = false;
+      playMusicEl();
+    }
+  });
+}

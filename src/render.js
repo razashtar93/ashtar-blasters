@@ -1,9 +1,9 @@
 // Rendering: everything drawn on the canvas — parallax background,
 // platforms, enemies, boss, player, HUD and the win/lose screens.
 // Pure read of state.game; it never mutates gameplay state.
-import { HEROES, LEVELS, PICKUPS, SANSA_SPRITE, relationName } from "./config.js?v=2.0.0";
-import { state, W, H, GROUND } from "./state.js?v=2.0.0";
-import { save } from "./storage.js?v=2.0.0";
+import { HEROES, LEVELS, PICKUPS, SANSA_SPRITE, relationName } from "./config.js?v=2.1.0";
+import { state, W, H, GROUND } from "./state.js?v=2.1.0";
+import { save } from "./storage.js?v=2.1.0";
 
 let ctx = null;
 const sprites = {};
@@ -22,7 +22,7 @@ export function initRenderer(context) {
   const chars = [...HEROES.map(h => h.sprite), ...LEVELS.map(l => l.bossSprite), SANSA_SPRITE];
   for (const path of chars) {
     const img = new Image();
-    img.src = `./${path}?v=2.0.0`;
+    img.src = `./${path}?v=2.1.0`;
     sprites[path] = img;
   }
 }

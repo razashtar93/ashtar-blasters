@@ -3,12 +3,12 @@
 // movement, enemies, boss attacks, Sansa, pickups, projectiles and
 // win/lose. No drawing here (render.js) and no menu DOM (ui.js);
 // content comes from config.js as data.
-import { LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS, bossHpFor, relationName } from "./config.js?v=2.0.0";
-import { state, W, H, GROUND } from "./state.js?v=2.0.0";
-import { settings, recordResult } from "./storage.js?v=2.0.0";
-import { sfx, startMusic, stopMusic } from "./audio.js?v=2.0.0";
-import { keys, touch } from "./input.js?v=2.0.0";
-import { updateSansaButton } from "./ui.js?v=2.0.0";
+import { LEVELS, DIFFICULTIES, WORLD, buildLevelLayout, PICKUPS, bossHpFor, relationName } from "./config.js?v=2.1.0";
+import { state, W, H, GROUND } from "./state.js?v=2.1.0";
+import { settings, recordResult } from "./storage.js?v=2.1.0";
+import { sfx, startMusic, stopMusic } from "./audio.js?v=2.1.0";
+import { keys, touch } from "./input.js?v=2.1.0";
+import { updateSansaButton } from "./ui.js?v=2.1.0";
 
 const CONSOLES = ["💻", "🎮", "🕹️", "🖥️", "⌨️", "🎧", "📱"]; // Raz only
 const BIKE_GEAR = ["🛞", "🪖", "🔧", "⛽", "🧤"]; // Eitan only
