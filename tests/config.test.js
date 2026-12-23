@@ -15,7 +15,8 @@ test("boss order is Ohad, Eitan, Raz last", () => {
 test("every level has enemies, music and a boss", () => {
   for (const level of LEVELS) {
     assert.ok(level.enemies.length > 0);
-    assert.ok(level.music.length >= 4);
+    assert.match(level.music.src, /^assets\/music\/[a-z0-9-]+\.ogg$/);
+    assert.match(level.music.title, /public domain/);
     assert.ok(level.bossHp > 0);
   }
   assert.ok(DIFFICULTIES.small.lives > DIFFICULTIES.big.lives);

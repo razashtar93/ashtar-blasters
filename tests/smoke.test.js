@@ -55,7 +55,15 @@ const el = id => {
   return elements.get(id);
 };
 const windowHandlers = {};
-const store = new Map([["ab-music", "off"], ["ab-sound", "off"]]);
+// Music stays ON so the smoke path exercises the HTMLAudioElement
+// music (v2.1.0); sound effects stay off.
+const store = new Map([["ab-sound", "off"]]);
+const audioInstances = [];
+globalThis.Audio = class {
+  constructor() { this.paused = true; this.currentTime = 0; audioInstances.push(this); }
+  play() { this.paused = false; return Promise.resolve(); }
+  pause() { this.paused = true; }
+};
 let rafCallback = null;
 
 globalThis.document = {
@@ -119,6 +127,13 @@ test("page loads, menu builds, Play runs gameplay, dev win returns to lobby", as
   assert.equal(el("menu").style.display, "none");
   assert.equal(el("controls").style.display, "flex");
   assert.ok(state.game, "game did not start");
+  // Music element created inside the Play gesture, playing the
+  // first level's recorded loop (Rossini), looping at volume 0.7.
+  assert.equal(audioInstances.length, 1, "music element not created on Play");
+  assert.match(audioInstances[0].src, /rossini-loop\.ogg/);
+  assert.equal(audioInstances[0].loop, true);
+  assert.equal(audioInstances[0].volume, 0.7);
+  assert.equal(audioInstances[0].paused, false);
   const startX = state.game.x;
 
   // Hold right + fire for ~2 seconds of frames: player advances,
@@ -136,6 +151,7 @@ test("page loads, menu builds, Play runs gameplay, dev win returns to lobby", as
   // Dev-mode victory: end screen state, controls hidden by update().
   el("devWin").click();
   assert.equal(state.game.won, true);
+  assert.equal(audioInstances[0].paused, true, "music must stop on the win screen");
   now = runFrames(10, now);
   assert.equal(el("controls").style.display, "none");
 

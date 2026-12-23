@@ -158,9 +158,9 @@ test("only Raz throws consoles; Eitan throws bike gear, bosses named by relation
   assert.match(js, /relationName\(state\.game\.hero, state\.game\.level\)/);
 });
 
-test("final boss gets original epic violin-metal music", () => {
-  assert.match(js, /startEpicMusic/);
-  assert.match(js, /level\.id === "raz"/);
+test("final boss level music is the Beethoven recording", () => {
+  assert.match(js, /beethoven5-loop\.ogg/);
+  assert.ok(!js.includes("startEpicMusic"), "synthesized epic music is gone");
 });
 
 test("how-to-play hint does not overlay the menu (it lives in settings)", () => {
@@ -231,10 +231,14 @@ test("ball rain can finish a boss; kangaroo jump marker is high-contrast", () =>
   assert.ok(html.includes("⚽ מד כדורים מלא"));
 });
 
-test("rich per-level music with lead, bass and drums", () => {
-  assert.match(js, /const MUSIC/);
-  assert.match(js, /ohad:/);
-  assert.match(js, /eitan:/);
+test("per-level music is recorded loops via HTMLAudio, not WebAudio synth", () => {
+  // iOS mutes WebAudio with the silent switch on; media-element
+  // playback still sounds, so music must go through new Audio().
+  assert.match(js, /new Audio\(\)/);
+  assert.match(js, /musicEl\.loop = true/);
+  assert.match(js, /rossini-loop\.ogg/);
+  assert.match(js, /vivaldi-loop\.ogg/);
+  assert.ok(!js.includes("const MUSIC"), "synthesized music patterns are gone");
 });
 
 test("menu centres on large screens; version label stays readable", () => {
