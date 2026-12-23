@@ -63,13 +63,13 @@ in `src/config.js`.
 | `src/config.js` | All game content as data: heroes, levels, bosses, difficulties, modes, pickups, family-relation names, level layout builder |
 | `src/state.js` | Shared mutable state (menu selection, running game, dev flags) and canvas constants |
 | `src/storage.js` | `localStorage` persistence: best score, wins, unlocked level, sound/music/vibration settings |
-| `src/audio.js` | Synthesized sound effects and per-level music loops (WebAudio, no audio files) |
+| `src/audio.js` | Synthesized WebAudio sound effects; per-level music via an `HTMLAudioElement` playing recorded loops from `assets/music/` (media playback sounds on iPhone even with the silent switch on, unlike WebAudio) |
 | `src/input.js` | Keyboard state, touch sticks, dash button, iOS gesture/zoom guards |
 | `src/ui.js` | DOM UI: menu building, settings modal + dev-mode panel, fullscreen toggle, hidden ball-rain button |
 | `src/engine.js` | Gameplay simulation: player, enemies, boss attacks, Sansa, pickups, projectiles, win/lose |
 | `src/render.js` | Canvas drawing: parallax background, entities, HUD, win/lose screens |
 | `src/main.js` | Composition root: wires the modules together and runs the frame loop |
-| `assets/` | Character and enemy sprites (PNG with transparency) |
+| `assets/` | Character and enemy sprites (PNG with transparency) and per-level music loops (`assets/music/*.ogg`) |
 | `tests/` | Node test suite (see below) |
 
 Dependency direction is one-way, with no import cycles:
@@ -87,6 +87,26 @@ Two invariants worth knowing before touching the code:
 - **Boss defeat is centralized** in `engine.defeatBossIfDead()`, so
   every damage source (bubbles, ball rain) triggers the portal or
   victory instead of leaving a boss standing at zero HP.
+
+## Music credits
+
+Per-level background music (since v2.1.0) is public-domain classical
+recordings from Musopen / Wikimedia Commons, trimmed to
+loudness-normalized ~45-second loops in `assets/music/`. Both the
+compositions and the recordings are public domain, so no credit is
+legally required; this list is a courtesy:
+
+- Ohad's level — Rossini, *William Tell* Overture finale
+  (`assets/music/rossini-loop.ogg`)
+- Eitan's level — Vivaldi, *Summer* (The Four Seasons), III. Presto
+  (`assets/music/vivaldi-loop.ogg`)
+- Raz's level — Beethoven, Symphony No. 5, I. Allegro con brio
+  (Musopen recording, `assets/music/beethoven5-loop.ogg`)
+
+Music plays through an `HTMLAudioElement`, not WebAudio, because iOS
+mutes WebAudio when the iPhone silent switch is on while
+media-element playback still sounds. Sound effects remain
+synthesized WebAudio, so the silent switch still mutes those.
 
 ## Development
 
