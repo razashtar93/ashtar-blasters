@@ -1,5 +1,5 @@
 // Pure game rules. No DOM, no Three.js — unit tested in Node.
-import { ARENA } from "./config.js?v=1.0.0";
+import { ARENA } from "./config.js?v=1.1.0";
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const dist2d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

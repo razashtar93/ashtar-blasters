@@ -1,7 +1,7 @@
 // One input snapshot for desktop (WASD + pointer lock) and phone
 // (left stick move, drag right side look, FIRE button). Engine reads
 // only this object; it never touches DOM events.
-import { state } from "./state.js?v=1.0.0";
+import { state } from "./state.js?v=1.1.0";
 
 export const input = {
   moveX: 0, moveZ: 0, lookDX: 0, lookDY: 0,

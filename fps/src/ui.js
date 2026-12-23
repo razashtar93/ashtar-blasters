@@ -1,9 +1,9 @@
 // Hebrew menus + HUD (DOM). Receives callbacks injected by main.js;
 // never imports the engine.
-import { HEROES, MISSIONS, DIFFICULTIES, WEAPONS, VERSION, relationName } from "./config.js?v=1.0.0";
-import { starsFor } from "./logic.js?v=1.0.0";
-import { state } from "./state.js?v=1.0.0";
-import { saveStorage } from "./storage.js?v=1.0.0";
+import { HEROES, MISSIONS, DIFFICULTIES, WEAPONS, VERSION, SANSA_SPRITE, relationName } from "./config.js?v=1.1.0";
+import { starsFor } from "./logic.js?v=1.1.0";
+import { state } from "./state.js?v=1.1.0";
+import { saveStorage } from "./storage.js?v=1.1.0";
 
 const $ = id => document.getElementById(id);
 export const els = {};
@@ -17,9 +17,12 @@ export function initUI(callbacks) {
     "sansaFill", "stick", "knob", "look", "fire", "jump", "reload", "weapon", "pauseBtn",
     "endTitle", "endText", "endStars", "nextBtn", "againBtn", "menuBtn", "resumeBtn", "quitBtn",
     "settingsBtn", "settings", "settingsClose", "musicTgl", "sfxTgl", "sens", "bestLine", "version",
-    "campaignTgl", "devBtns", "fsBtn", "touchUI"])
+    "campaignTgl", "devBtns", "fsBtn", "touchUI", "bossPortrait", "heroPortrait", "sansaImg"])
     els[id] = $(id);
   els.version.textContent = `גרסה ${VERSION} · FPS`;
+  // Sansa button shows her Pixar sprite; the 🐶 emoji is the fallback.
+  els.sansaImg.src = `${SANSA_SPRITE}?v=${VERSION}`;
+  els.sansaImg.onerror = () => els.sansaImg.remove();
   buildMenu();
   els.play.onclick = () => cb.play();
   els.resumeBtn.onclick = () => cb.resume();
@@ -41,13 +44,25 @@ function syncSettings() {
   els.sfxTgl.checked = state.settings.sfx;
   els.sens.value = state.settings.sensitivity;
 }
+// Pixar character sprite for a card/portrait; hides itself if it fails
+// to load so the coloured card / emoji fallback still works.
+function spriteImg(path, cls = "sprite") {
+  const img = document.createElement("img");
+  img.className = cls; img.alt = ""; img.draggable = false;
+  img.src = `${path}?v=${VERSION}`;
+  img.onerror = () => img.remove();
+  return img;
+}
 export function buildMenu() {
   els.heroes.innerHTML = ""; els.missions.innerHTML = ""; els.diffs.innerHTML = "";
   HEROES.forEach((h, i) => {
     const b = document.createElement("button");
     b.className = "card" + (i === state.heroIndex ? " sel" : "");
     b.style.background = `#${h.color.toString(16).padStart(6, "0")}`;
-    b.innerHTML = `${h.name}<small>${h.title} · ${h.perk}</small>`;
+    b.append(spriteImg(h.sprite), h.name);
+    const small = document.createElement("small");
+    small.textContent = `${h.title} · ${h.perk}`;
+    b.appendChild(small);
     b.onclick = () => { state.heroIndex = i; buildMenu(); };
     els.heroes.appendChild(b);
   });
@@ -57,7 +72,10 @@ export function buildMenu() {
     const b = document.createElement("button");
     b.className = "card mission" + (i === state.missionIndex ? " sel" : "");
     b.disabled = locked;
-    b.innerHTML = `${locked ? "🔒 " : ""}משימה ${i + 1}: ${relationName(hero, m)}<small>${m.place}</small>`;
+    b.append(spriteImg(m.bossSprite), `${locked ? "🔒 " : ""}משימה ${i + 1}: ${relationName(hero, m)}`);
+    const small = document.createElement("small");
+    small.textContent = m.place;
+    b.appendChild(small);
     b.onclick = () => { state.missionIndex = i; state.campaign = false; els.campaignTgl.checked = false; buildMenu(); };
     els.missions.appendChild(b);
   });
@@ -108,14 +126,23 @@ export function hud(g) {
   els.weaponName.textContent = `${w.icon} ${w.name}`;
   els.score.textContent = `ניקוד ${g.score}`;
   els.wave.textContent = g.boss ? "בוס!" : `גל ${Math.min(g.wave + 1, g.mission.waves.length)}/${g.mission.waves.length} · נשארו ${g.enemies.length}`;
+  setPortrait(els.heroPortrait, g.hero.sprite);
   els.bossBar.hidden = !g.boss;
   if (g.boss) {
+    setPortrait(els.bossPortrait, g.mission.bossSprite);
     els.bossName.textContent = `${relationName(g.hero, g.mission)} · ${g.mission.bossTitle}`;
     els.bossFill.style.width = `${Math.max(0, g.boss.hp / g.boss.maxHp * 100)}%`;
   }
   els.sansaFill.style.width = `${g.sansaMeter}%`;
   els.sansaBtn.classList.toggle("ready", g.sansaMeter >= 100);
   els.vignette.style.opacity = p.hurtT > 0 ? 0.55 : (p.hp < p.maxHp * 0.3 ? 0.3 : 0);
+}
+function setPortrait(img, path) {
+  if (!img || img.dataset.path === path) return;
+  img.dataset.path = path;
+  img.onerror = () => { img.hidden = true; };
+  img.onload = () => { img.hidden = false; };
+  img.src = `${path}?v=${VERSION}`;
 }
 export function endScreen(g, won, hasNext) {
   showScreen(won ? "won" : "lost");

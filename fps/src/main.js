@@ -1,11 +1,11 @@
 // Composition root: wires modules together. No game rules live here.
-import { HEROES, MISSIONS } from "./config.js?v=1.0.0";
-import { state } from "./state.js?v=1.0.0";
-import { loadStorage, recordResult } from "./storage.js?v=1.0.0";
-import { unlockAudio, stopMusic, refreshMusicSetting } from "./audio.js?v=1.0.0";
-import { initInput, lockPointer, unlockPointer, consumeFrame, input } from "./input.js?v=1.0.0";
-import { createEngine } from "./engine.js?v=1.0.0";
-import * as ui from "./ui.js?v=1.0.0";
+import { HEROES, MISSIONS } from "./config.js?v=1.1.0";
+import { state } from "./state.js?v=1.1.0";
+import { loadStorage, recordResult } from "./storage.js?v=1.1.0";
+import { unlockAudio, stopMusic, refreshMusicSetting } from "./audio.js?v=1.1.0";
+import { initInput, lockPointer, unlockPointer, consumeFrame, input } from "./input.js?v=1.1.0";
+import { createEngine } from "./engine.js?v=1.1.0";
+import * as ui from "./ui.js?v=1.1.0";
 
 loadStorage(); // before any menu code reads progress/settings
 
@@ -36,19 +36,7 @@ function play() {
 ui.initUI({
   play,
   resume: () => { ui.showScreen("playing"); lockPointer(canvas); },
-  toMenu: () => { stopMusic(); unlockPointer(); carryScore = 0; ui.showScreen("menu");
-
-// QA hooks: ?autoplay=1 starts a mission, &boss=1 jumps to the boss,
-// &win=1 / &lose=1 show end screens. Used by headless screenshot checks.
-const qa = new URLSearchParams(location.search);
-if (qa.has("autoplay") || qa.has("boss") || qa.has("win") || qa.has("lose")) {
-  state.progress.unlocked = MISSIONS.length - 1;
-  if (qa.has("mission")) state.missionIndex = Number(qa.get("mission")) || 0;
-  play();
-  if (qa.has("boss")) engine.devJumpToBoss();
-  if (qa.has("win")) engine.devWin();
-  if (qa.has("lose")) engine.devLose();
-} },
+  toMenu: () => { stopMusic(); unlockPointer(); carryScore = 0; ui.showScreen("menu"); },
   next: () => {
     state.missionIndex = Math.min(MISSIONS.length - 1, state.missionIndex + 1);
     play();
@@ -77,14 +65,17 @@ canvas.addEventListener("click", () => {
 });
 ui.showScreen("menu");
 
-// QA hooks: ?autoplay=1 starts a mission, &boss=1 jumps to the boss,
-// &win=1 / &lose=1 show end screens. Used by headless screenshot checks.
+// QA hooks: ?autoplay=1 starts a mission, &boss=1 jumps to the boss
+// (&close=1 steps up to it), &sansa=1 calls Sansa in, &hero=N picks a
+// hero, &win=1 / &lose=1 show end screens. Headless screenshot checks.
 const qa = new URLSearchParams(location.search);
-if (qa.has("autoplay") || qa.has("boss") || qa.has("win") || qa.has("lose")) {
+if (qa.has("autoplay") || qa.has("boss") || qa.has("win") || qa.has("lose") || qa.has("sansa")) {
   state.progress.unlocked = MISSIONS.length - 1;
   if (qa.has("mission")) state.missionIndex = Number(qa.get("mission")) || 0;
+  if (qa.has("hero")) state.heroIndex = Math.min(HEROES.length - 1, Number(qa.get("hero")) || 0);
   play();
-  if (qa.has("boss")) engine.devJumpToBoss();
+  if (qa.has("boss")) { engine.devJumpToBoss(); if (qa.has("close")) engine.devFaceBoss(); }
+  if (qa.has("sansa")) engine.devCallSansa(qa.get("sansa") === "front");
   if (qa.has("win")) engine.devWin();
   if (qa.has("lose")) engine.devLose();
 }

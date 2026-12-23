@@ -2,12 +2,12 @@
 // Uses logic.js for rules and world.js for meshes; reports events to UI
 // through callbacks injected by main.js.
 import * as THREE from "three";
-import { ENEMIES, WEAPONS, DIFFICULTIES, PICKUPS, relationName } from "./config.js?v=1.0.0";
-import * as L from "./logic.js?v=1.0.0";
-import { buildArena, buildCharacter, buildViewmodel, emojiSprite } from "./world.js?v=1.0.0";
-import { input, pollKeyboard } from "./input.js?v=1.0.0";
-import { state } from "./state.js?v=1.0.0";
-import { sfx, playMusic, stopMusic } from "./audio.js?v=1.0.0";
+import { ENEMIES, WEAPONS, DIFFICULTIES, PICKUPS, SANSA_SPRITE, relationName } from "./config.js?v=1.1.0";
+import * as L from "./logic.js?v=1.1.0";
+import { buildArena, buildCharacter, buildViewmodel, emojiSprite, preloadSprites } from "./world.js?v=1.1.0";
+import { input, pollKeyboard } from "./input.js?v=1.1.0";
+import { state } from "./state.js?v=1.1.0";
+import { sfx, playMusic, stopMusic } from "./audio.js?v=1.1.0";
 
 export function createEngine(canvas, callbacks) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -27,6 +27,7 @@ export function createEngine(canvas, callbacks) {
   function startMission(hero, mission, diffKey, carryScore = 0) {
     const diff = DIFFICULTIES[diffKey];
     scene = new THREE.Scene();
+    preloadSprites([mission.bossSprite, SANSA_SPRITE]);
     colliders = buildArena(scene, mission);
     viewmodel = buildViewmodel(hero.color);
     camera.add(viewmodel); scene.add(camera);
@@ -69,7 +70,7 @@ export function createEngine(canvas, callbacks) {
   }
   function spawnBoss() {
     const m = g.mission, hp = L.bossHpFor(m, g.diff);
-    const mesh = buildCharacter(m.id, m.bossColor);
+    const mesh = buildCharacter(m.id, m.bossColor, m.bossSprite); // Pixar billboard, primitive fallback
     mesh.scale.setScalar(1.55); mesh.position.set(0, 0, -18); scene.add(mesh);
     g.boss = { kind: m.id, def: { name: m.bossName, speed: 2.5, damage: 14, score: 1000, range: 16, ranged: true },
                mesh, x: 0, z: -18, y: 1.6, hp, maxHp: hp, cooldown: 2, age: 0, seed: 3,
@@ -107,7 +108,7 @@ export function createEngine(canvas, callbacks) {
     if (g.sansa || g.over) return;
     if (!rescue && g.sansaMeter < 100) return;
     if (!rescue) g.sansaMeter = 0;
-    const mesh = buildCharacter("sansa"); mesh.scale.setScalar(1.25);
+    const mesh = buildCharacter("sansa", undefined, SANSA_SPRITE); mesh.scale.setScalar(1.25);
     mesh.position.set(g.player.x - 14, 3.2, g.player.z); scene.add(mesh);
     g.sansa = { mesh, t: 0, rescue };
     sfx.bark(); setTimeout(() => sfx.bark(), 260);
@@ -402,6 +403,14 @@ export function createEngine(canvas, callbacks) {
     devWin() { if (g) endGame(true); },
     devLose() { if (g) endGame(false); },
     devSansa() { if (g) { g.sansaMeter = 100; callbacks.hud(g); } },
+    devCallSansa(front = false) {
+      if (!g) return;
+      g.sansaMeter = 100; callSansa(false);
+      // QA screenshots: start her circle at the front-centre point.
+      if (front && g.sansa) g.sansa.t = (Math.PI * 1.5) / 2.1;
+      callbacks.hud(g);
+    },
+    devFaceBoss() { if (g?.boss) { g.player.x = g.boss.x; g.player.z = g.boss.z + 9; g.player.yaw = 0; g.player.pitch = 0; } },
     stop() { cancelAnimationFrame(raf); stopMusic(); },
     get game() { return g; },
   };

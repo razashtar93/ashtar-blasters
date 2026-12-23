@@ -1,7 +1,7 @@
 // Three.js scene construction: arena, props, character models, effects.
 // Reads config, never mutates game state. Engine owns the simulation.
 import * as THREE from "three";
-import { ARENA } from "./config.js?v=1.0.0";
+import { ARENA, VERSION } from "./config.js?v=1.1.0";
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 function box(w, h, d, color, x = 0, y = 0, z = 0) {
@@ -20,8 +20,42 @@ function cyl(rt, rb, h, color, x = 0, y = 0, z = 0) {
   return m;
 }
 
+// Pixar character billboard: a THREE.Sprite that always faces the camera.
+// The primitive model stays visible as a fallback until the texture loads
+// (and forever if it fails), then the drawn character replaces it.
+export function characterSprite(url, height, centerY, groundShadow = false) {
+  const group = new THREE.Group();
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true }));
+  sprite.position.y = centerY;
+  sprite.visible = false;
+  group.add(sprite);
+  if (groundShadow) {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.85, 24),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3 }));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03; disc.visible = false;
+    group.add(disc); group.userData.disc = disc;
+  }
+  new THREE.TextureLoader().load(`${url}?v=${VERSION}`, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const aspect = tex.image.width / tex.image.height;
+    sprite.material.map = tex;
+    sprite.material.needsUpdate = true;
+    sprite.scale.set(height * aspect, height, 1);
+    sprite.visible = true;
+    if (group.userData.disc) group.userData.disc.visible = true;
+    group.userData.onReady?.();
+  }, undefined, () => { /* keep the primitive fallback */ });
+  return group;
+}
+// Warm the HTTP cache so boss/Sansa sprites appear without a pop-in.
+export function preloadSprites(urls) {
+  for (const url of urls) { const img = new Image(); img.src = `${url}?v=${VERSION}`; }
+}
+
 // Cute primitive characters, readable at distance, distinct silhouettes.
-export function buildCharacter(kind, color) {
+// With a spriteUrl (bosses, Sansa) the Pixar billboard replaces the
+// primitive once loaded; the primitive is the load/failure fallback.
+export function buildCharacter(kind, color, spriteUrl = null) {
   const g = new THREE.Group();
   const skin = 0xf2c79b;
   if (kind === "bear") {
@@ -87,7 +121,14 @@ export function buildCharacter(kind, color) {
     }
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return g;
+  if (!spriteUrl) return g;
+  const wrapper = new THREE.Group();
+  const isSansa = kind === "sansa";
+  const billboard = characterSprite(spriteUrl, isSansa ? 1.15 : 2.15,
+    isSansa ? 0.62 : 1.08, !isSansa);
+  billboard.userData.onReady = () => { g.visible = false; };
+  wrapper.add(g, billboard);
+  return wrapper;
 }
 
 export function buildViewmodel(color) {

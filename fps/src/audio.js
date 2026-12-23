@@ -1,6 +1,6 @@
 // WebAudio SFX (synthesized, short) + streamed public-domain music.
 // Audio starts only from a user gesture (Play button).
-import { state } from "./state.js?v=1.0.0";
+import { state } from "./state.js?v=1.1.0";
 
 let ctx = null, musicEl = null, musicTimer = null, currentMusic = null;
 

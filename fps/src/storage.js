@@ -1,6 +1,6 @@
 // localStorage persistence. Loads before the menu builds (first visit
 // with empty storage is a tested case).
-import { state } from "./state.js?v=1.0.0";
+import { state } from "./state.js?v=1.1.0";
 
 const KEY = "ashtar-fps-v1";
 export function loadStorage(store = globalThis.localStorage) {
