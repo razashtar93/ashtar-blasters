@@ -1,7 +1,7 @@
 # Starfighter: Guardians of Verdania 🚀
 
 A third-person 3D fighter-spaceship game for the phone browser, with a
-story told in chapters. **Version 3.0.1.**
+story told in chapters. **Version 3.0.2.**
 
 **The story.** Humanity spread across the galaxy; its forces are
 color-coded — the **Blue Watch** guards the colonies, Green is the galactic
@@ -31,8 +31,8 @@ lasers, ball overcharge, shield, engine/Arrowheads), persisted locally.
 down) → 3. Heart of the Fields (shielded siphon tower + crescent cruiser)
 → 4. Return to Orbit → 5. The Devourer (organic mothership boss).
 
-**Version 3.0.1** — shown small in the bottom-left corner of the menu, and
-used as the cache-bust (`?v=3.0.1`) on the entry script, vendor bundles,
+**Version 3.0.2** — shown small in the bottom-left corner of the menu, and
+used as the cache-bust (`?v=3.0.2`) on the entry script, vendor bundles,
 every relative module import and every model/texture URL. A test fails if
 any of these disagree. To bump: update the label in `index.html`,
 `VERSION` in `src/config.js`, and every `?v=` in `index.html`, `src/*.js`
@@ -50,7 +50,7 @@ python3 -m http.server 8000
 
 Then open **http://localhost:8000/star-fighter/** — you should see the
 STARFIGHTER menu with the Blue Arrow orbiting above Verdania, and
-"Version 3.0.1" in the bottom-left corner.
+"Version 3.0.2" in the bottom-left corner.
 
 On the phone, landscape is the primary orientation; portrait is playable
 too. Add to home screen for true fullscreen on iPhone.
@@ -85,8 +85,9 @@ Modules split by concern, dependencies one-way, no cycles (tested):
   walkers with mortar arcs, shielded siphon tower, enraging capital ship),
   Core Energy upgrades, story comms events, zone transitions. No DOM, no
   Three.js; unit-tested in Node.
-- `src/camera.js` — pure deadzone chase camera: the screen is a stable
-  frame, the ship offsets/banks inside it when steering, the frame trails.
+- `src/camera.js` — pure chase camera: always behind+above the ship
+  along its heading/pitch, looking along travel, with only a small
+  lag/steer offset for feel (hard behind-ship constraint).
 - `src/terrain.js` — pure swept terrain/water impact (scrape vs fatal crash).
 - `src/perf.js` — adaptive quality governor (frame-time EMA + spikes,
   tier step-down/up with hysteresis) and the staggered prewarm runner.
@@ -202,7 +203,9 @@ cd ashtar-blasters/star-fighter
 node --test
 ```
 
-36 tests: flight model (pitch/yaw/bank, throttle never-zero, turn radius),
+56 tests: flight model (pitch/yaw/bank, auto-level, velocity aligned
+  with the nose, throttle never-zero, turn radius), camera always
+  behind the ship in climb/dive/turn,
 magnetic energy ball (press to charge, press to release; 5s safe discharge)
 flock formation/scatter, energy-ball charge/discharge/cooldown, upgrades, story completeness, mission chain through both
 zone transitions to victory, collisions, biomes, LOD, module structure,
@@ -221,7 +224,7 @@ node star-fighter/qa/qa.mjs
 ## Publishing (not yet — v3.0.0 is local until Raz approves)
 
 Static hosting via GitHub Pages from the repo root, like the sibling
-games: `https://razashtar93.github.io/ashtar-blasters/star-fighter/?v=3.0.1`.
+games: `https://razashtar93.github.io/ashtar-blasters/star-fighter/?v=3.0.2`.
 Publishing needs Raz's approval per push. **Binary assets** (22 `.glb`
 models ≈ 3.4 MB, music `.ogg` ≈ 0.8 MB, 3 texture JPEGs) cannot go through
 the text-only snapshot route used for earlier versions; they need a real
@@ -230,4 +233,4 @@ into batches — expect roughly one approval card per push batch, so plan
 for several cards (models first, then music/textures, then code), and warn
 Raz before the first card appears. Upload assets before/with the code that
 references them, then reload the published URL until the menu shows
-"Version 3.0.1" before asking Raz to test (Pages + phone caches lag).
+"Version 3.0.2" before asking Raz to test (Pages + phone caches lag).

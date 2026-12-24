@@ -4,9 +4,9 @@ import {
   createSim, stepSim, jumpToPhase, continueFreeFlight, damagePlayer,
   currentMission, objectiveTarget, lockedEnemy, forwardOf,
   speedForThrottle, turnRadius, pressBall, releaseBall, droneFormationSlot, damageDrone, applyUpgrade, statsForUpgrades,
-} from '../src/sim.js?v=3.0.1';
+} from '../src/sim.js?v=3.0.2';
 import { PLAYER, WORLD, STORY, UPGRADES, MISSIONS, terrainHeight, biomeAt, LOD, lodLevel }
-  from '../src/config.js?v=3.0.1';
+  from '../src/config.js?v=3.0.2';
 
 const idle = { steerX: 0, steerY: 0, fire: false, ball: false, throttle: null, throttleDelta: 0 };
 function run(sim, input, seconds) {
@@ -29,7 +29,7 @@ test('flight: GTA plane — always forward, stick up = nose up, right = turn + b
   const sim2 = createSim();
   run(sim2, { ...idle, steerY: 1 }, 0.6);
   assert.ok(sim2.player.pitch > 0.4, 'pushing up climbs');
-  assert.ok(sim2.player.y > 24 + 10, 'ship actually gains altitude');
+  assert.ok(sim2.player.y > 24 + 6, 'ship actually gains altitude');
   run(sim2, { ...idle, steerY: -1 }, 1.2);
   assert.ok(sim2.player.pitch < -0.3, 'pushing down dives');
 });
@@ -370,5 +370,49 @@ test('LOD bands: full detail near, impostor mid, culled far', () => {
     assert.ok(near > 0 && far > near, 'bands are ordered');
     assert.equal(lodLevel(near - 1, near, far), 0);
     assert.equal(lodLevel(far + 1, near, far), 2);
+  }
+});
+
+test('flight feel: velocity aligned with nose; release auto-levels (Raz v3.0.1)', () => {
+  // Regression: pitch stayed at max after release and the camera lagged,
+  // so the ship pointed up while travel read as straight.
+  const sim = createSim();
+  run(sim, { ...idle, steerY: 1 }, 1);
+  const p = sim.player;
+  assert.ok(p.pitch > 0.35 && p.pitch <= PLAYER.maxPitch, 'held stick climbs, capped');
+  const fwd = forwardOf(p.yaw, p.pitch);
+  const vlen = Math.hypot(p.vx, p.vy, p.vz);
+  const dot = (p.vx * fwd.x + p.vy * fwd.y + p.vz * fwd.z) / vlen;
+  assert.ok(dot > 0.9999, `velocity parallel to nose (dot=${dot})`);
+  assert.ok(Math.abs(vlen - p.speed) < 0.01, 'velocity magnitude is speed');
+  assert.ok(p.vy > p.speed * 0.3, 'climb pitch really gains altitude');
+  const pitchHeld = p.pitch;
+  run(sim, idle, 2.5);
+  assert.ok(Math.abs(p.pitch) < pitchHeld * 0.25,
+    `released stick auto-levels (${pitchHeld.toFixed(2)} -> ${p.pitch.toFixed(2)})`);
+  assert.ok(Math.abs(p.vy) < p.speed * 0.15, 'level nose = level travel');
+  // Dive mirrors climb.
+  run(sim, { ...idle, steerY: -1 }, 1);
+  assert.ok(p.pitch < -0.35 && p.vy < -p.speed * 0.3, 'held down dives');
+  run(sim, idle, 2.5);
+  assert.ok(Math.abs(p.pitch) < 0.15, 'dive also auto-levels');
+});
+
+test('flight feel: banked turn changes heading; formation fits portrait', () => {
+  const sim = createSim();
+  const yaw0 = sim.player.yaw;
+  run(sim, { ...idle, steerX: 1 }, 1);
+  assert.ok(sim.player.yaw < yaw0 - 0.7, 'banked right turn swings heading');
+  assert.ok(sim.player.roll < -0.5 && sim.player.roll >= -PLAYER.maxBank - 0.01,
+    'bank proportional and bounded');
+  const fwd = forwardOf(sim.player.yaw, sim.player.pitch);
+  assert.ok(fwd.x > 0.5, 'travel follows the new heading');
+  // All six formation slots within a portrait-friendly lateral span.
+  const sim2 = createSim();
+  for (const d of sim2.drones) {
+    const slot = droneFormationSlot(sim2, d);
+    assert.ok(Math.abs(slot.x - sim2.player.x) <= 34,
+      `drone ${d.id} lateral ${Math.abs(slot.x - sim2.player.x)} within portrait frame`);
+    assert.ok(slot.z < sim2.player.z - 30, 'drones still lead ahead');
   }
 });

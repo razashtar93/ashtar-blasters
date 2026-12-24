@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CHASE, wrapAngle, deadzoneAngleStep,
+  CHASE, wrapAngle, deadzoneAngleStep, headingBasis,
   createChaseCamera, snapChaseCamera, chaseCameraStep,
-} from '../src/camera.js?v=3.0.1';
+} from '../src/camera.js?v=3.0.2';
 import {
   createSim, stepSim, jumpToPhase, terrainImpact, surfaceHeight,
-} from '../src/sim.js?v=3.0.1';
+} from '../src/sim.js?v=3.0.2';
 
 const idle = { steerX: 0, steerY: 0, fire: false, ball: false, throttle: null, throttleDelta: 0 };
 function run(sim, input, seconds) {
@@ -16,8 +16,8 @@ function run(sim, input, seconds) {
 // --- Camera: stable frame, ship moves inside it (Raz playtest 2026-12-24) ---
 
 test('camera deadzone: small heading changes do not move the frame at all', () => {
-  assert.equal(deadzoneAngleStep(0, 0.1, CHASE.yawDeadzone, CHASE.yawFollowRate, 1 / 60), 0);
-  assert.equal(deadzoneAngleStep(0, -0.17, CHASE.yawDeadzone, CHASE.yawFollowRate, 1 / 60), 0);
+  assert.equal(deadzoneAngleStep(0, 0.02, CHASE.yawDeadzone, CHASE.yawFollowRate, 1 / 60), 0);
+  assert.equal(deadzoneAngleStep(0, -0.025, CHASE.yawDeadzone, CHASE.yawFollowRate, 1 / 60), 0);
   // Past the deadzone it moves, but only toward the deadzone edge.
   let yaw = 0;
   for (let i = 0; i < 600; i++) yaw = deadzoneAngleStep(yaw, 1.0, CHASE.yawDeadzone, CHASE.yawFollowRate, 1 / 60);
@@ -30,13 +30,13 @@ test('camera heading lags ship heading in a turn; frame rotates gradually', () =
   const cam = snapChaseCamera(createChaseCamera(), player);
   // Ship yaws right at full rate for 0.5s; camera must lag well behind.
   for (let i = 0; i < 30; i++) {
-    player.yaw -= 1.35 / 60;
+    player.yaw -= 1.15 / 60;
     player.x += Math.sin(-player.yaw) * 1.4;
     player.z -= Math.cos(player.yaw) * 1.4;
     chaseCameraStep(cam, player, 1 / 60);
   }
   const lag = Math.abs(wrapAngle(player.yaw - cam.yaw));
-  assert.ok(lag > CHASE.yawDeadzone * 0.8, `ship visibly turned inside frame (lag=${lag})`);
+  assert.ok(lag > 0.01 && lag < 0.16, `small feel lag only (lag=${lag})`);
   assert.ok(Math.abs(cam.yaw) > 0.05, 'frame does follow, just gradually');
   assert.ok(Math.abs(cam.yaw) < Math.abs(player.yaw), 'frame never snaps to ship heading');
 });
@@ -56,22 +56,27 @@ test('steer offset: ship shifts toward stick side/top inside the frame', () => {
   assert.ok(Math.abs(center.offsetX) < 0.01 && Math.abs(center.offsetY) < 0.01, 'no stick = centered');
   // Look target shifts opposite the offset, which is what moves the ship
   // across the screen (ship right of center when steering right).
-  assert.ok(right.lookX < center.lookX - 8, 'look target shifts left, ship appears right');
-  assert.ok(up.lookY < center.lookY - 4, 'look target shifts down, ship appears up');
+  assert.ok(right.lookX < center.lookX - 5, 'look target shifts left, ship appears right');
+  assert.ok(up.lookY < center.lookY - 2.5, 'look target shifts down, ship appears up');
   // Portrait: smaller sideways offset so the ship stays on the narrow screen.
   const player = { x: 0, y: 100, z: 0, yaw: 0, pitch: 0, steerX: 1, steerY: 0 };
-  const camP = snapChaseCamera(createChaseCamera(), player, 50, 16);
-  for (let i = 0; i < 90; i++) chaseCameraStep(camP, player, 1 / 60, { back: 50, up: 16, portrait: true });
+  const camP = snapChaseCamera(createChaseCamera(), player, 80, 25);
+  for (let i = 0; i < 90; i++) chaseCameraStep(camP, player, 1 / 60, { back: 80, up: 25, portrait: true });
   assert.ok(camP.offsetX < right.offsetX, 'portrait offset is tighter');
 });
 
-test('camera pitch follows only a share of ship pitch (horizon stays calm)', () => {
+test('camera pitch tracks ship pitch closely (nose/travel never disagree)', () => {
+  // Regression (Raz v3.0.1): 62% pitch share + wide deadzone left the
+  // nose 33 deg off the frame at max pitch - "points up, moves straight".
   const player = { x: 0, y: 100, z: 0, yaw: 0, pitch: 0, steerX: 0, steerY: 1 };
   const cam = snapChaseCamera(createChaseCamera(), player);
-  player.pitch = 1.0; // steep climb
+  player.pitch = 0.82; // max climb
   for (let i = 0; i < 300; i++) chaseCameraStep(cam, player, 1 / 60);
-  assert.ok(cam.pitch < 0.62, `camera pitch ${cam.pitch} < ship pitch 1.0`);
-  assert.ok(cam.pitch > 0.3, 'camera still tilts up some');
+  assert.ok(player.pitch - cam.pitch < 0.06,
+    `nose within 3.5 deg of frame (ship ${player.pitch}, cam ${cam.pitch})`);
+  assert.ok(cam.pitch > 0.7, 'camera climbs with the ship');
+  assert.ok(CHASE.yawDeadzone <= 0.04 && CHASE.pitchDeadzone <= 0.03, 'tiny deadzone');
+  assert.ok(CHASE.maxOffsetX <= 11 && CHASE.maxOffsetY <= 6, 'bounded steer offset');
 });
 
 // --- Terrain crash: explosion + defeat, no ending up inside a mountain ---
@@ -138,4 +143,40 @@ test('crash: diving into the sea is fatal; gentle scrape only damages', () => {
   assert.ok(scrape.player.shield < shield0, 'scrape still damages');
   assert.ok(scrape.player.y >= surfaceHeight(scrape.player.x, scrape.player.z) + 5,
     'ship rides above the surface after a scrape');
+});
+
+test('camera ALWAYS behind ship: hard climb, dive and turn (Raz v3.0.1)', () => {
+  // Simulate the ship flying its nose direction at speed while pitch/yaw
+  // change hard; every frame the camera must stay behind the travel
+  // plane, rear three-quarter view, never above/front.
+  for (const [label, steer] of [['climb', { steerX: 0, steerY: 1 }],
+                                ['dive', { steerX: 0, steerY: -1 }],
+                                ['turn', { steerX: 1, steerY: 0 }],
+                                ['climb-turn', { steerX: -1, steerY: 1 }]]) {
+    const sim = createSim();
+    const p = sim.player;
+    p.x = 0; p.y = 200; p.z = 0; p.yaw = 0; p.pitch = 0; p.throttle = 0.8;
+    const cam = snapChaseCamera(createChaseCamera(), p, 80, 25);
+    for (let i = 0; i < 240; i++) {
+      stepSim(sim, { ...steer, fire: false, ball: false, throttle: 0.8 }, 1 / 60);
+      chaseCameraStep(cam, p, 1 / 60, { back: 80, up: 25, portrait: true });
+      const { fwd, right, up } = headingBasis(p.yaw, p.pitch);
+      const rel = { x: cam.x - p.x, y: cam.y - p.y, z: cam.z - p.z };
+      const behind = -(rel.x * fwd.x + rel.y * fwd.y + rel.z * fwd.z);
+      const lateral = Math.abs(rel.x * right.x + rel.y * right.y + rel.z * right.z);
+      const above = rel.x * up.x + rel.y * up.y + rel.z * up.z;
+      assert.ok(behind >= 80 * CHASE.minBehindShare - 0.01,
+        `${label} frame ${i}: camera behind ship (${behind.toFixed(1)})`);
+      assert.ok(lateral <= 80 * CHASE.maxLateralShare + 0.01,
+        `${label} frame ${i}: not far sideways (${lateral.toFixed(1)})`);
+      assert.ok(above <= 25 * 1.9 + 0.01,
+        `${label} frame ${i}: not above canopy line (${above.toFixed(1)})`);
+      // View direction (camera -> ship) aligned with travel: rear view.
+      const d = Math.hypot(rel.x, rel.y, rel.z);
+      const viewDot = -(rel.x * fwd.x + rel.y * fwd.y + rel.z * fwd.z) / d;
+      assert.ok(viewDot > 0.72, `${label} frame ${i}: rear view (dot=${viewDot.toFixed(2)})`);
+    }
+    if (label === 'climb') assert.ok(p.pitch > 0.6 && p.vy > 30, 'climb really climbs');
+    if (label === 'dive') assert.ok(p.pitch < -0.6 && p.vy < -30, 'dive really dives');
+  }
 });

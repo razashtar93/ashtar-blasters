@@ -4,16 +4,16 @@
 // it. Static scenery is built in scenes.js, fallback hulls in
 // procedural.js, dressed capital models in enemy-models.js.
 import * as THREE from 'three';
-import { terrainHeight, hash2, LOD, lodLevel } from './config.js?v=3.0.1';
-import { textures, envTexture, createPostFX, gfxTime, sunDirection } from './gfx.js?v=3.0.1';
-import { loadModels, makeModel, instancedPart, modelReady, loadedModelCount, modelSource } from './assets.js?v=3.0.1';
-import { buildPlayerShip, buildDrone, buildFighter, buildTurret, buildBoss } from './procedural.js?v=3.0.1';
-import { buildSpaceScene, buildPlanetScene } from './scenes.js?v=3.0.1';
-import { buildSiphonTower, buildCrescent, buildCapitalShip } from './enemy-models.js?v=3.0.1';
-import { createFx } from './effects.js?v=3.0.1';
-import { createChaseCamera, snapChaseCamera, chaseCameraStep } from './camera.js?v=3.0.1';
-import { runPrewarmSteps } from './perf.js?v=3.0.1';
-import { applyPlanetAssets } from './planet-assets.js?v=3.0.1';
+import { terrainHeight, hash2, LOD, lodLevel } from './config.js?v=3.0.2';
+import { textures, envTexture, createPostFX, gfxTime, sunDirection } from './gfx.js?v=3.0.2';
+import { loadModels, makeModel, instancedPart, modelReady, loadedModelCount, modelSource } from './assets.js?v=3.0.2';
+import { buildPlayerShip, buildDrone, buildFighter, buildTurret, buildBoss } from './procedural.js?v=3.0.2';
+import { buildSpaceScene, buildPlanetScene } from './scenes.js?v=3.0.2';
+import { buildSiphonTower, buildCrescent, buildCapitalShip } from './enemy-models.js?v=3.0.2';
+import { createFx } from './effects.js?v=3.0.2';
+import { createChaseCamera, snapChaseCamera, chaseCameraStep } from './camera.js?v=3.0.2';
+import { runPrewarmSteps } from './perf.js?v=3.0.2';
+import { applyPlanetAssets } from './planet-assets.js?v=3.0.2';
 
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
@@ -479,7 +479,7 @@ export function createWorld(canvas) {
     ship.rotation.order = 'YXZ';
     ship.rotation.y = p.yaw;
     ship.rotation.x = -p.pitch;
-    ship.rotation.z = p.roll * 1.12; // bank reads clearly in the stable frame
+    ship.rotation.z = p.roll; // bank matches the turn, no exaggeration
     const throttle = 0.25 + p.throttle * 0.85;
     animateShipFx(sim, sim.time, throttle);
     if (ship.userData.shieldBubble) {
@@ -614,8 +614,11 @@ export function createWorld(canvas) {
     // deadzone — the ship offsets/banks inside it when steering, and the
     // frame itself only trails after it. Never rigidly locked to heading.
     const portrait = camera.aspect < 1;
+    // Ship smaller in frame (Raz screenshot: hull filled the portrait
+    // screen, drones cut off). Portrait pulls farther back; the FOV
+    // below widens too, since a narrow aspect crops horizontal view.
     chaseCameraStep(chase, p, dt, {
-      back: portrait ? 50 : 34, up: portrait ? 16 : 11, portrait,
+      back: portrait ? 68 : 46, up: portrait ? 21 : 15, portrait,
     });
     if (sim.zone === 'planet') {
       const floor = Math.max(terrainHeight(chase.x, chase.z), 0) + 6;
@@ -628,7 +631,7 @@ export function createWorld(canvas) {
       camera.position.y += (Math.random() - 0.5) * shake * 2.4;
     }
     camera.lookAt(chase.lookX, chase.lookY, chase.lookZ);
-    const targetFov = 66 + p.throttle * 10;
+    const targetFov = portrait ? 76 + p.throttle * 5 : 64 + p.throttle * 8;
     if (Math.abs(camera.fov - targetFov) > 0.05) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
       camera.updateProjectionMatrix();
@@ -639,12 +642,13 @@ export function createWorld(canvas) {
 
   function snapCamera(sim) { lodTimer = 0;
     const portrait = camera.aspect < 1;
-    snapChaseCamera(chase, sim.player, portrait ? 50 : 34, portrait ? 16 : 11);
+    snapChaseCamera(chase, sim.player, portrait ? 68 : 46, portrait ? 21 : 15);
   }
 
   // QA/diagnostics: current chase-frame state (heading lag + steer offset).
   function cameraInfo() {
-    return { yaw: chase.yaw, pitch: chase.pitch, offsetX: chase.offsetX, offsetY: chase.offsetY };
+    return { yaw: chase.yaw, pitch: chase.pitch, offsetX: chase.offsetX, offsetY: chase.offsetY,
+      x: chase.x, y: chase.y, z: chase.z };
   }
 
   // Project a world point to screen pixels for HUD markers.
@@ -695,10 +699,10 @@ export function createWorld(canvas) {
         spaceScene.userData.rocksNear.geometry = rockPart.geometry;
       }
       const texLoader = new THREE.TextureLoader();
-      const rockColor = texLoader.load('assets/textures/rock-color.jpg?v=3.0.1');
+      const rockColor = texLoader.load('assets/textures/rock-color.jpg?v=3.0.2');
       rockColor.colorSpace = THREE.SRGBColorSpace;
       rockColor.wrapS = rockColor.wrapT = THREE.RepeatWrapping;
-      const rockNormal = texLoader.load('assets/textures/rock-normal.jpg?v=3.0.1');
+      const rockNormal = texLoader.load('assets/textures/rock-normal.jpg?v=3.0.2');
       rockNormal.wrapS = rockNormal.wrapT = THREE.RepeatWrapping;
       const rockMat = new THREE.MeshStandardMaterial({
         map: rockColor, normalMap: rockNormal, roughness: 0.96, metalness: 0.05,

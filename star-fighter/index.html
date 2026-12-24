@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Starfighter: Guardians of Verdania 🚀</title>
 <script type="importmap">
-{ "imports": { "three": "./vendor/three.module.min.js?v=3.0.1" } }
+{ "imports": { "three": "./vendor/three.module.min.js?v=3.0.2" } }
 </script>
 <style>
   /* Safe-area insets: nothing interactive may hide under the notch or the
@@ -116,8 +116,11 @@
     width: 52px; height: 52px; border-radius: 50%; pointer-events: auto;
     background: rgba(2,10,24,.22); border: 2px solid rgba(125,211,252,.45);
     font-size: 20px; font-weight: 900; }
-  #radar { position: absolute; bottom: calc(var(--sab) + 14px); left: 50%; transform: translateX(-50%);
-    width: 104px; height: 104px; border-radius: 50%;
+  /* Radar never over the ship: bottom-center in landscape (below the
+     ship, between the controls), left above the joystick in portrait
+     (Raz v3.0.1 screenshot: radar covered the hull). */
+  #radar { position: absolute; bottom: calc(var(--sab) + 12px); left: 50%; transform: translateX(-50%);
+    width: 84px; height: 84px; border-radius: 50%;
     background: rgba(2,20,16,.18); border: 2px solid rgba(74,222,128,.42); }
   #crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
     width: 46px; height: 46px; opacity: .9; }
@@ -137,7 +140,7 @@
   #bannerTitle { font-size: 15px; font-weight: 900; color: #fde68a; }
   #bannerDetail { font-size: 12.5px; margin-top: 1px; opacity: .95; }
   #comms { position: absolute; left: calc(var(--sal) + 12px);
-    bottom: calc(var(--sab) + 176px); max-width: min(360px, 56vw);
+    bottom: calc(var(--sab) + 282px); max-width: min(360px, 56vw);
     background: rgba(2,18,28,.22); border: 1px solid rgba(103,232,249,.36);
     border-radius: 10px; padding: 7px 12px; font-size: 13.5px; font-weight: 700;
     color: #cffafe; backdrop-filter: blur(3px); pointer-events: none; }
@@ -227,7 +230,7 @@
     #objectiveBox { width: 46vw; top: calc(var(--sat) + 70px); }
     #statusBox { width: 42vw; }
     #banner { top: calc(var(--sat) + 168px); }
-    #radar { width: 84px; height: 84px; bottom: calc(var(--sab) + 196px); }
+    #radar { width: 78px; height: 78px; bottom: calc(var(--sab) + 164px); left: calc(var(--sal) + 12px); transform: none; }
     #zoneLine { bottom: calc(var(--sab) + 288px); }
     #joyBase { width: 116px; height: 116px; left: calc(var(--sal) + 82px); top: calc(100% - var(--sab) - 82px); }
     #fireBtn { width: 92px; height: 92px; right: calc(var(--sar) + 16px); bottom: calc(var(--sab) + 18px); }
@@ -236,7 +239,7 @@
     #menu { justify-content: center; }
   }
   @media (max-height: 480px) and (orientation: landscape) {
-    #radar { width: 82px; height: 82px; }
+    #radar { width: 76px; height: 76px; bottom: calc(var(--sab) + 8px); }
     #throttleWrap { height: 108px; bottom: calc(var(--sab) + 132px); }
     .story-panel { padding: 13px 18px; }
     .story-panel h2 { font-size: 20px; margin-bottom: 6px; }
@@ -454,8 +457,8 @@
 
 <div id="hyperspaceOverlay" hidden><div class="hs-streaks"></div>
   <div class="hs-text">HYPERSPACE<br />VERDANIA</div></div>
-<div id="version">Version 3.0.1</div>
+<div id="version">Version 3.0.2</div>
 
-<script type="module" src="./src/main.js?v=3.0.1"></script>
+<script type="module" src="./src/main.js?v=3.0.2"></script>
 </body>
 </html>

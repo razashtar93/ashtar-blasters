@@ -1,7 +1,7 @@
 // DOM UI: menu, settings, pause, end screens, HUD, markers and radar.
 // Actions are injected from main.js so this module never imports the engine.
-import { currentMission, objectiveTarget, labelOf } from './sim.js?v=3.0.1';
-import { PLAYER, STORY, UPGRADES } from './config.js?v=3.0.1';
+import { currentMission, objectiveTarget, labelOf } from './sim.js?v=3.0.2';
+import { PLAYER, STORY, UPGRADES } from './config.js?v=3.0.2';
 
 const elCache = new Map();
 const $ = (id) => {
@@ -275,6 +275,9 @@ function updateMarkers(sim, world) {
     }
     el.hidden = false;
     el.className = cls;
+    // Keep the whole label on screen (portrait edge markers were cut).
+    sx = Math.max(92, Math.min(window.innerWidth - 92, sx));
+    sy = Math.max(96, Math.min(window.innerHeight - 175, sy));
     el.style.left = `${sx}px`;
     el.style.top = `${sy - 34}px`;
     el._mtext.textContent = `${text} ${dist}m`;

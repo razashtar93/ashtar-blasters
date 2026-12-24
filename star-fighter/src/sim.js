@@ -1,9 +1,9 @@
 // Pure simulation: GTA-plane flight (always forward; stick up = nose up,
 // left/right = yaw + banking), lasers, energy ball, drones, missions.
 // No DOM, no Three.js — unit-testable in Node. Renderer only reads this.
-import { PLAYER, ENEMIES, MISSIONS, WORLD, UPGRADES, terrainHeight, asteroidField } from './config.js?v=3.0.1';
-import { CRASH, surfaceHeight, terrainImpact } from './terrain.js?v=3.0.1';
-export { CRASH, surfaceHeight, terrainImpact } from './terrain.js?v=3.0.1';
+import { PLAYER, ENEMIES, MISSIONS, WORLD, UPGRADES, terrainHeight, asteroidField } from './config.js?v=3.0.2';
+import { CRASH, surfaceHeight, terrainImpact } from './terrain.js?v=3.0.2';
+export { CRASH, surfaceHeight, terrainImpact } from './terrain.js?v=3.0.2';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -20,7 +20,6 @@ export function forwardOf(yaw, pitch) {
     z: -Math.cos(yaw) * Math.cos(pitch),
   };
 }
-
 export function speedForThrottle(throttle, maxSpeed = PLAYER.maxSpeed) {
   const t = clamp(throttle, 0, 1);
   return PLAYER.minSpeed + t * (maxSpeed - PLAYER.minSpeed);
@@ -78,6 +77,7 @@ export function createSim(upgrades = emptyUpgrades()) {
     commFlags: {},
     player: {
       x: 0, y: 24, z: 300, yaw: 0, pitch: 0, roll: 0,
+      vx: 0, vy: 0, vz: 0, // velocity, always aligned with the nose
       steerX: 0, steerY: 0,
       throttle: PLAYER.defaultThrottle,
       speed: speedForThrottle(PLAYER.defaultThrottle, statsForUpgrades(upgrades).maxSpeed),
@@ -88,8 +88,6 @@ export function createSim(upgrades = emptyUpgrades()) {
       scrapeCd: 0,
     },
     stats: statsForUpgrades(upgrades),
-    // Six Arrowhead drones: 3 ahead-right + 3 ahead-left spearhead in
-    // cruise (they absorb first fire); scatter to targets in battle.
     drones: Array.from({ length: 6 }, (_, i) => ({
       id: i, side: i < 3 ? -1 : 1, slot: i % 3,
       x: 0, y: 24, z: 240, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, roll: 0,
@@ -122,7 +120,6 @@ export function objectiveTarget(sim) {
     const boss = sim.enemies.find((e) => e.alive && e.kind === 'boss');
     if (boss) return { x: boss.x, y: boss.y, z: boss.z, label: labelOf('boss'), enemyId: boss.id };
   }
-  // Nearest living objective enemy (no per-frame array allocation).
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
     if (!e.alive) continue;
@@ -336,9 +333,7 @@ function fireLasers(sim) {
   sim.events.push({ type: 'laser' });
 }
 
-// Magnetic energy ball (Raz's spec): press once to charge (wave core ->
-// engines, ball forms ahead), press again to release. Charged ball held
-// longer than ballHoldTime safe-discharges. Cooldown is independent.
+// Magnetic energy ball: press charge, press release, safe discharge.
 export function pressBall(sim) {
   const p = sim.player;
   if (sim.over) return false;
@@ -420,15 +415,14 @@ function ballImpact(sim, ball) {
   sim.bolts = sim.bolts.filter((b) => dist3(ball, b) > sim.stats.ballBlastRadius);
 }
 
-// Arrowhead flock: cruise spearhead AHEAD of the ship (3 right-front,
-// 3 left-front, absorbing first fire); when enemies are near/in battle
-// they scatter 3 right / 3 left, each on its own target; regroup after.
+// Arrowhead flock: spearhead ahead in cruise, scatter in battle.
 export function droneFormationSlot(sim, d) {
   const p = sim.player;
   const fwd = forwardOf(p.yaw, p.pitch);
   const right = { x: Math.cos(p.yaw), y: 0, z: -Math.sin(p.yaw) };
-  const ahead = 46 + d.slot * 17;              // spearhead: ahead of ship
-  const lateral = d.side * (15 + d.slot * 14); // V arms opening forward
+  const ahead = 40 + d.slot * 14;              // spearhead: ahead of ship
+  const lateral = d.side * (12 + d.slot * 11); // V arms; tight enough that
+  // all six stay in a portrait phone frame (v3.0.1 arms were cut off)
   return {
     x: p.x + fwd.x * ahead + right.x * lateral,
     y: p.y + fwd.y * ahead + (d.slot - 1) * 3.5 + Math.sin(sim.time * 2 + d.id) * 0.8,
@@ -572,11 +566,10 @@ function enemyFire(sim, e, dt) {
   for (let i = 0; i < shots; i++) {
     const boltSpeed = e.kind === 'mech' ? 190 : e.kind === 'fighter' ? 300 : 245;
     const lead = d / boltSpeed * 0.72;
-    const fwd = forwardOf(p.yaw, p.pitch);
     const spread = e.kind === 'boss' ? 26 : e.kind === 'brute' ? 20 : 15;
-    const tx = p.x + fwd.x * p.speed * lead + (Math.random() - 0.5) * spread - e.x;
-    const ty = p.y + fwd.y * p.speed * lead + (Math.random() - 0.5) * spread - e.y;
-    const tz = p.z + fwd.z * p.speed * lead + (Math.random() - 0.5) * spread - e.z;
+    const tx = p.x + p.vx * lead + (Math.random() - 0.5) * spread - e.x;
+    const ty = p.y + p.vy * lead + (Math.random() - 0.5) * spread - e.y;
+    const tz = p.z + p.vz * lead + (Math.random() - 0.5) * spread - e.z;
     const len = Math.hypot(tx, ty, tz) || 1;
     sim.bolts.push({
       x: e.x, y: e.y, z: e.z,
@@ -604,8 +597,15 @@ export function stepSim(sim, input, dt) {
     p.steerX += (clamp(input.steerX || 0, -1, 1) - p.steerX) * blend;
     p.steerY += (clamp(input.steerY || 0, -1, 1) - p.steerY) * blend;
     p.yaw -= p.steerX * sim.stats.yawRate * dt; // stick right = turn right
-    p.pitch = clamp(p.pitch + p.steerY * PLAYER.pitchRate * dt,
-      -PLAYER.maxPitch, PLAYER.maxPitch); // stick up = nose up
+    // Held stick pitches; released, nose auto-levels (v3.0.1 kept
+    // pitch forever: "points up, moves straight" vs lagging frame).
+    if (Math.abs(p.steerY) > PLAYER.pitchLevelDeadband) {
+      p.pitch = clamp(p.pitch + p.steerY * PLAYER.pitchRate * dt,
+        -PLAYER.maxPitch, PLAYER.maxPitch);
+    } else {
+      p.pitch *= Math.exp(-PLAYER.pitchLevelRate * dt);
+      if (Math.abs(p.pitch) < 0.001) p.pitch = 0;
+    }
     const targetRoll = -p.steerX * PLAYER.maxBank; // bank into the turn
     p.roll += (targetRoll - p.roll) * Math.min(1, dt * 5);
     if (typeof input.throttle === 'number') p.throttle = clamp(input.throttle, 0, 1);
@@ -615,13 +615,14 @@ export function stepSim(sim, input, dt) {
     const targetSpeed = speedForThrottle(p.throttle, sim.stats.maxSpeed);
     p.speed += (targetSpeed - p.speed) * Math.min(1, dt * 1.7);
     p.speed = Math.max(PLAYER.minSpeed, p.speed); // hard floor: never still
+    // Velocity = nose direction x speed, stored for all readers.
     const fwd = forwardOf(p.yaw, p.pitch);
-    p.x += fwd.x * p.speed * dt;
-    p.y += fwd.y * p.speed * dt;
-    p.z += fwd.z * p.speed * dt;
+    p.vx = fwd.x * p.speed; p.vy = fwd.y * p.speed; p.vz = fwd.z * p.speed;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.z += p.vz * dt;
   }
 
-  // World bounds and collisions.
   if (sim.zone === 'space') {
     const d = Math.hypot(p.x, p.y, p.z + 60);
     if (d > WORLD.spaceBound) {
@@ -645,10 +646,14 @@ export function stepSim(sim, input, dt) {
     const half = WORLD.planetSize / 2 - 60;
     p.x = clamp(p.x, -half, half);
     p.z = clamp(p.z, -half, half);
-    p.y = Math.min(p.y, WORLD.planetCeiling);
+    if (p.y > WORLD.planetCeiling) {
+      p.y = WORLD.planetCeiling;
+      // At the ceiling the nose eases level instead of pointing up
+      // while travel is clamped straight (nose/travel disagreement).
+      if (p.pitch > 0) p.pitch = Math.max(0, p.pitch - dt * 1.4);
+    }
     if (!sim.over) {
-      const fwdNow = forwardOf(p.yaw, p.pitch);
-      const vel = { x: fwdNow.x * p.speed, y: fwdNow.y * p.speed, z: fwdNow.z * p.speed };
+      const vel = { x: p.vx, y: p.vy, z: p.vz };
       const hit = terrainImpact(prevPos, p, vel);
       if (hit) {
         if (hit.fatal && !sim.invincible) {
@@ -667,7 +672,6 @@ export function stepSim(sim, input, dt) {
     }
   }
 
-  // Shield regen.
   p.shieldDelay = Math.max(0, p.shieldDelay - dt);
   if (p.shieldDelay === 0 && !sim.over) {
     p.shield = Math.min(sim.stats.shieldMax, p.shield + sim.stats.shieldRegen * dt);
@@ -698,7 +702,6 @@ export function stepSim(sim, input, dt) {
     enemyFire(sim, e, dt);
   }
 
-  // Player lasers.
   for (const l of sim.lasers) {
     l.life -= dt;
     l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt;
@@ -728,7 +731,6 @@ export function stepSim(sim, input, dt) {
   }
   compactAlive(sim.balls);
 
-  // Enemy bolts.
   for (const b of sim.bolts) {
     b.life -= dt;
     if (b.gravity) b.vy -= b.gravity * dt;
@@ -747,7 +749,6 @@ export function stepSim(sim, input, dt) {
   }
   compactAlive(sim.bolts);
 
-  // Gate transitions.
   if (!sim.over && !sim.freeFlight) {
     const mission = currentMission(sim);
     if (mission.id === 'descend' && dist3(p, WORLD.descentGate) < WORLD.gateRadius) {

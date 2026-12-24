@@ -13,7 +13,7 @@ test('module layout: split by concern, small composition root', () => {
   const mainLines = read('../src/main.js').split('\n').length;
   assert.ok(mainLines < 340, `main.js stays a composition root (${mainLines} lines)`);
   // No god files: every module stays reviewable (world.js was 2029 lines
-  // before the v3.0.1 pre-publish split into procedural/scenes/effects).
+  // before the v3.0.0 pre-publish split into procedural/scenes/effects).
   for (const name of SRC) {
     const lines = read(`../src/${name}.js`).split('\n').length;
     assert.ok(lines < 800, `src/${name}.js under 800 lines (${lines})`);
@@ -198,4 +198,15 @@ test('v3 design invariants: energy ball, no EMP/missile/boost/purple, credits', 
     assert.ok(assets.includes(credit), `ASSETS.md credits ${credit}`);
   }
   assert.ok(!/[\u0590-\u05FF]/.test(all), 'game text is English only (no Hebrew in src/index)');
+});
+
+test('portrait layout: radar off the ship, wider portrait camera', () => {
+  const html = read('../index.html');
+  const portraitCss = html.slice(html.indexOf('@media (orientation: portrait)'));
+  const radar = portraitCss.slice(portraitCss.indexOf('#radar {'), portraitCss.indexOf('#radar {') + 220);
+  assert.ok(radar.includes('left: calc(var(--sal)'), 'portrait radar anchored left, off the ship');
+  assert.ok(radar.includes('transform: none'), 'portrait radar not centered');
+  const world = read('../src/world.js');
+  assert.ok(world.includes('back: portrait ? 68 : 46'), 'portrait camera farther back (ship smaller)');
+  assert.ok(world.includes('portrait ? 76 + p.throttle * 5'), 'portrait FOV widened');
 });
