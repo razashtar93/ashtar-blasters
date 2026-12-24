@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const SRC = ['config', 'sim', 'state', 'storage', 'audio', 'input', 'gfx', 'assets',
-  'procedural', 'scenes', 'enemy-models', 'effects', 'world', 'ui', 'main'];
+const SRC = ['config', 'camera', 'terrain', 'perf', 'sim', 'state', 'storage', 'audio', 'input', 'gfx', 'assets',
+  'procedural', 'scenes', 'enemy-models', 'planet-assets', 'effects', 'world', 'ui', 'main'];
 
 test('module layout: split by concern, small composition root', () => {
   for (const name of SRC) {
@@ -13,7 +13,7 @@ test('module layout: split by concern, small composition root', () => {
   const mainLines = read('../src/main.js').split('\n').length;
   assert.ok(mainLines < 340, `main.js stays a composition root (${mainLines} lines)`);
   // No god files: every module stays reviewable (world.js was 2029 lines
-  // before the v3.0.0 pre-publish split into procedural/scenes/effects).
+  // before the v3.0.1 pre-publish split into procedural/scenes/effects).
   for (const name of SRC) {
     const lines = read(`../src/${name}.js`).split('\n').length;
     assert.ok(lines < 800, `src/${name}.js under 800 lines (${lines})`);
@@ -100,8 +100,10 @@ test('graphics upgrade invariants: LOD, baked light, post, quality tiers', () =>
   assert.ok(gfx.includes('waterMaterial') && gfx.includes('skyMaterial'));
   assert.ok(gfx.includes('createPostFX'), 'bloom post pass exists');
   // Quality tiers actually switch effects: Low disables post + shadows.
-  assert.ok(world.includes("postEnabled = q !== 'low'"), 'Low disables post');
-  assert.ok(world.includes("castShadow = quality !== 'low'"), 'Low disables shadows');
+  assert.ok(world.includes('postEnabled = !lowTier()'), 'Low tier disables bloom post');
+  assert.ok(world.includes('castShadow = !lowTier()'), 'Low tier disables shadows');
+  assert.ok(world.includes('setQualityTier'), 'adaptive quality tiers exist');
+  assert.ok(world.includes('prewarm'), 'menu prewarm exists (no mid-game build spikes)');
   assert.ok(!gfx.includes('http://') && !gfx.includes('https://'), 'gfx loads nothing external');
   // Real CC0 models load from local files only.
   const assets = read('../src/assets.js');

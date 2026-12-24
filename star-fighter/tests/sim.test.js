@@ -4,9 +4,9 @@ import {
   createSim, stepSim, jumpToPhase, continueFreeFlight, damagePlayer,
   currentMission, objectiveTarget, lockedEnemy, forwardOf,
   speedForThrottle, turnRadius, pressBall, releaseBall, droneFormationSlot, damageDrone, applyUpgrade, statsForUpgrades,
-} from '../src/sim.js?v=3.0.0';
+} from '../src/sim.js?v=3.0.1';
 import { PLAYER, WORLD, STORY, UPGRADES, MISSIONS, terrainHeight, biomeAt, LOD, lodLevel }
-  from '../src/config.js?v=3.0.0';
+  from '../src/config.js?v=3.0.1';
 
 const idle = { steerX: 0, steerY: 0, fire: false, ball: false, throttle: null, throttleDelta: 0 };
 function run(sim, input, seconds) {

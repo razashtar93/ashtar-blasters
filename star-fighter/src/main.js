@@ -1,13 +1,14 @@
 // Composition root: wires sim, world, input, audio and UI; runs the loop.
 // Owns screen flow, pause-on-interruption and zone-transition fades.
-import { createSim, stepSim, jumpToPhase, continueFreeFlight, applyUpgrade } from './sim.js?v=3.0.0';
-import { createWorld } from './world.js?v=3.0.0';
-import { initInput, input, clearInput } from './input.js?v=3.0.0';
-import { initUi, showScreen, updateHud, showBanner, showEnd, setBestLine, showIntro, showBriefing, showEnding, showComms, commsText, showUpgrades, hideUpgrades } from './ui.js?v=3.0.0';
-import { initAudio, sfx, startMusic, stopMusic, pauseMusic, resumeMusic, applyMusicSetting } from './audio.js?v=3.0.0';
-import { state } from './state.js?v=3.0.0';
-import { loadSave, saveSave } from './storage.js?v=3.0.0';
-import { PLAYER } from './config.js?v=3.0.0';
+import { createSim, stepSim, jumpToPhase, continueFreeFlight, applyUpgrade } from './sim.js?v=3.0.1';
+import { createWorld } from './world.js?v=3.0.1';
+import { initInput, input, clearInput } from './input.js?v=3.0.1';
+import { initUi, showScreen, updateHud, showBanner, showEnd, setBestLine, showIntro, showBriefing, showEnding, showComms, commsText, showUpgrades, hideUpgrades } from './ui.js?v=3.0.1';
+import { initAudio, sfx, startMusic, stopMusic, pauseMusic, resumeMusic, applyMusicSetting } from './audio.js?v=3.0.1';
+import { state } from './state.js?v=3.0.1';
+import { loadSave, saveSave } from './storage.js?v=3.0.1';
+import { PLAYER } from './config.js?v=3.0.1';
+import { createQualityGovernor, governorStep, QUALITY_TIERS } from './perf.js?v=3.0.1';
 
 const saved = loadSave();
 state.settings = saved.settings;
@@ -28,7 +29,7 @@ let lastTime = performance.now();
 let menuTime = 0;
 let fade = 0;          // 0..1 white fade for zone transitions
 let fadeDir = 0;
-let fpsAccum = 0, fpsFrames = 0, qualityDropped = false;
+const governor = createQualityGovernor(0); // adaptive auto quality (perf.js)
 
 let userGestured = false;
 window.addEventListener('pointerdown', () => { userGestured = true; }, { once: true });
@@ -139,6 +140,7 @@ const actions = {
   },
   settingsChanged() {
     saveSave(state);
+    governor.tier = 0; governor.sinceChange = 0;
     world.setQuality(state.settings.quality);
     applyMusicSetting();
   },
@@ -180,6 +182,21 @@ const actions = {
 initUi(actions, state.settings);
 initInput({ onPause: () => (state.screen === 'playing' ? pauseGame() : resumeGame()) });
 showScreen('menu');
+// Prewarm on the opening screen: build both scenes, load/apply models,
+// pool enemy meshes, compile shaders and upload textures in staggered
+// steps with a progress bar, so gameplay starts spike-free. Launch
+// unlocks when ready (or if anything fails — procedural fallback).
+{
+  const playBtn = document.getElementById('playBtn');
+  const fill = document.getElementById('loadingFill');
+  const text = document.getElementById('loadingText');
+  const wrap = document.getElementById('loadingWrap');
+  const unlock = () => { playBtn.disabled = false; if (wrap) wrap.hidden = true; };
+  world.prewarm(sim, (frac, label) => {
+    if (fill) fill.style.width = `${Math.round(frac * 100)}%`;
+    if (text) text.textContent = frac >= 1 ? 'Ready' : `${label}… ${Math.round(frac * 100)}%`;
+  }).then(unlock).catch((err) => { console.error('prewarm failed', err); unlock(); });
+}
 
 // Phone interruptions: hidden tab / lost focus pauses game and music;
 // a cancelled touch clears held input (handled in input.js).
@@ -256,7 +273,12 @@ function handleSimEvents() {
         storyPaused = true;
         showEnding(() => { storyPaused = false; endGame(); });
         break;
-      case 'defeat': endGame(); break;
+      case 'defeat':
+        // Let the explosion play before the defeat panel covers it
+        // (Raz crashed into a mountain and never saw the ship die).
+        if (state.screen === 'playing') setTimeout(() => { if (sim.over === 'defeat') endGame(); }, 1500);
+        else endGame();
+        break;
       default: break;
     }
   }
@@ -264,7 +286,8 @@ function handleSimEvents() {
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  const rawDt = (now - lastTime) / 1000;
+  const dt = Math.min(0.05, rawDt);
   lastTime = now;
 
   if (state.screen === 'menu') {
@@ -281,14 +304,11 @@ function frame(now) {
       handleSimEvents();
     }
     updateHud(sim, world);
-    // Auto quality: if the phone struggles, drop pixel ratio once.
-    if (state.settings.quality === 'auto' && !qualityDropped) {
-      fpsAccum += dt; fpsFrames += 1;
-      if (fpsAccum >= 3) {
-        const fps = fpsFrames / fpsAccum;
-        if (fps < 42) { world.setQuality('low'); qualityDropped = true; }
-        fpsAccum = 0; fpsFrames = 0;
-      }
+    // Adaptive quality: step pixel-ratio/bloom/shadows down (or back up)
+    // based on real frame times, so lag moments self-heal (perf.js).
+    if (state.settings.quality === 'auto') {
+      const tier = governorStep(governor, rawDt);
+      if (tier !== null) world.setQualityTier(tier);
     }
   }
   world.render(sim, dt);
@@ -305,6 +325,6 @@ requestAnimationFrame(frame);
 window.__starfighter = {
   get sim() { return sim; },
   get state() { return state; },
-  actions, input, world,
+  actions, input, world, governor, qualityTiers: QUALITY_TIERS,
   step(dt, inp) { stepSim(sim, { ...input, ...inp }, dt); handleSimEvents(); },
 };

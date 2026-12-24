@@ -4,8 +4,8 @@
 // ring-buffered: the frame loop allocates nothing here. world.js owns
 // when effects fire; this module owns how they look and step.
 import * as THREE from 'three';
-import { textures } from './gfx.js?v=3.0.0';
-import { glowTexture } from './procedural.js?v=3.0.0';
+import { textures } from './gfx.js?v=3.0.1';
+import { glowTexture } from './procedural.js?v=3.0.1';
 
 export function createFx() {
   // Particles: two shader Points systems (additive sparks/fire + alpha
@@ -212,7 +212,7 @@ export function createFx() {
       d.userData.life = 1.4 + Math.random();
       d.material.emissiveIntensity = 0.9;
     }
-    if (big) shake = Math.max(shake, 0.55);
+    // Camera shake is owned by world.js (handleEvents), not here.
   }
   // Magnetic energy ball visuals: charging ball ahead of the ship (grows,
   // arcs, warning blink), flying ball projectiles, charge wave ring.

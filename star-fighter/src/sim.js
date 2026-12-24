@@ -1,16 +1,17 @@
-// Pure simulation: GTA-plane flight, intake lasers, magnetic energy ball,
-// six Arrowhead wingman drones (spearhead formation, scatter in battle),
-// alien enemy behaviors, missions, zone transitions.
-// No DOM, no Three.js — unit-testable in Node. The renderer only reads this.
-//
-// Flight model (Raz's spec, 2026-12-24): like a GTA plane. The ship ALWAYS
-// flies forward — it can never stand still. Left stick up = nose up,
-// down = nose down, left/right = yaw turn with banking roll into the turn
-// (never roll-only). Throttle 0..1 sets speed minSpeed..maxSpeed.
-import { PLAYER, ENEMIES, MISSIONS, WORLD, UPGRADES, terrainHeight, asteroidField } from './config.js?v=3.0.0';
+// Pure simulation: GTA-plane flight (always forward; stick up = nose up,
+// left/right = yaw + banking), lasers, energy ball, drones, missions.
+// No DOM, no Three.js — unit-testable in Node. Renderer only reads this.
+import { PLAYER, ENEMIES, MISSIONS, WORLD, UPGRADES, terrainHeight, asteroidField } from './config.js?v=3.0.1';
+import { CRASH, surfaceHeight, terrainImpact } from './terrain.js?v=3.0.1';
+export { CRASH, surfaceHeight, terrainImpact } from './terrain.js?v=3.0.1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+function compactAlive(arr) {
+  let n = 0;
+  for (let i = 0; i < arr.length; i++) if (arr[i].life > 0) arr[n++] = arr[i];
+  arr.length = n;
+}
 
 export function forwardOf(yaw, pitch) {
   return {
@@ -20,7 +21,6 @@ export function forwardOf(yaw, pitch) {
   };
 }
 
-// Speed for a throttle setting. Never zero: minimum forward flight.
 export function speedForThrottle(throttle, maxSpeed = PLAYER.maxSpeed) {
   const t = clamp(throttle, 0, 1);
   return PLAYER.minSpeed + t * (maxSpeed - PLAYER.minSpeed);
@@ -46,7 +46,6 @@ export function statsForUpgrades(upgrades = {}) {
 export function emptyUpgrades() {
   return Object.fromEntries(UPGRADES.map((u) => [u.id, 0]));
 }
-// Turn radius at full stick for a given speed (wider when faster).
 export function turnRadius(speed) { return speed / PLAYER.yawRate; }
 
 let nextId = 1;
@@ -71,6 +70,7 @@ export function createSim(upgrades = emptyUpgrades()) {
     score: 0,
     kills: 0,
     over: null, // 'victory' | 'defeat'
+    defeatReason: null, // 'crash' when the terrain/water killed the ship
     freeFlight: false,
     invincible: false,
     upgrades: { ...emptyUpgrades(), ...upgrades },
@@ -85,6 +85,7 @@ export function createSim(upgrades = emptyUpgrades()) {
       shieldDelay: 0, laserCd: 0, hurtFlash: 0, shieldFlash: 0,
       // Energy ball state machine: idle -> charging -> charged -> cooldown.
       ballState: 'idle', ballCharge: 0, ballHold: 0, ballCd: 0, ballWarned: false,
+      scrapeCd: 0,
     },
     stats: statsForUpgrades(upgrades),
     // Six Arrowhead drones: 3 ahead-right + 3 ahead-left spearhead in
@@ -121,14 +122,14 @@ export function objectiveTarget(sim) {
     const boss = sim.enemies.find((e) => e.alive && e.kind === 'boss');
     if (boss) return { x: boss.x, y: boss.y, z: boss.z, label: labelOf('boss'), enemyId: boss.id };
   }
-  const alive = sim.enemies.filter((e) => e.alive);
-  if (!alive.length) return null;
-  // Nearest living objective enemy.
-  let best = alive[0], bestD = Infinity;
-  for (const e of alive) {
+  // Nearest living objective enemy (no per-frame array allocation).
+  let best = null, bestD = Infinity;
+  for (const e of sim.enemies) {
+    if (!e.alive) continue;
     const d = dist3(sim.player, e);
     if (d < bestD) { bestD = d; best = e; }
   }
+  if (!best) return null;
   return { x: best.x, y: best.y, z: best.z, label: labelOf(best.kind), enemyId: best.id };
 }
 
@@ -228,6 +229,17 @@ export function damagePlayer(sim, amount) {
     sim.events.push({ type: 'defeat' });
     sim.events.push({ type: 'explosion', x: p.x, y: p.y, z: p.z, big: true, scale: 3 });
   }
+}
+
+function crashIntoTerrain(sim, hit) {
+  const p = sim.player;
+  p.x = hit.x; p.y = hit.y; p.z = hit.z;
+  p.hull = 0; p.shield = 0;
+  sim.over = 'defeat';
+  sim.defeatReason = 'crash';
+  sim.events.push({ type: 'explosion', x: hit.x, y: hit.y, z: hit.z, big: true, scale: 3.4 });
+  sim.events.push({ type: 'crash', fatal: true, x: hit.x, y: hit.y, z: hit.z });
+  sim.events.push({ type: 'defeat', reason: 'crash' });
 }
 
 function damageEnemy(sim, e, amount, source = 'laser') {
@@ -585,6 +597,7 @@ export function stepSim(sim, input, dt) {
   sim.time += dt;
   const p = sim.player;
 
+  const prevPos = { x: p.x, y: p.y, z: p.z }; // swept terrain test
   if (!sim.over) {
     // Smooth stick so turns feel like a plane, not a switch.
     const blend = Math.min(1, dt * PLAYER.steerSmoothing);
@@ -633,12 +646,24 @@ export function stepSim(sim, input, dt) {
     p.x = clamp(p.x, -half, half);
     p.z = clamp(p.z, -half, half);
     p.y = Math.min(p.y, WORLD.planetCeiling);
-    const ground = Math.max(terrainHeight(p.x, p.z), 0) + 7;
-    if (p.y < ground) {
-      p.y = ground;
-      if (p.pitch < 0.12) p.pitch = 0.12;
-      damagePlayer(sim, 7);
-      sim.events.push({ type: 'crash' });
+    if (!sim.over) {
+      const fwdNow = forwardOf(p.yaw, p.pitch);
+      const vel = { x: fwdNow.x * p.speed, y: fwdNow.y * p.speed, z: fwdNow.z * p.speed };
+      const hit = terrainImpact(prevPos, p, vel);
+      if (hit) {
+        if (hit.fatal && !sim.invincible) {
+          crashIntoTerrain(sim, hit);
+        } else {
+          // Gentle scrape: ride up over the surface, throttled damage.
+          p.y = Math.max(p.y, surfaceHeight(p.x, p.z) + CRASH.clearance);
+          if (p.pitch < 0.12) p.pitch = 0.12;
+          if (p.scrapeCd <= 0) {
+            p.scrapeCd = CRASH.scrapeCooldown;
+            damagePlayer(sim, CRASH.scrapeDamage);
+            sim.events.push({ type: 'crash', fatal: false, x: hit.x, y: hit.y, z: hit.z });
+          }
+        }
+      }
     }
   }
 
@@ -648,6 +673,7 @@ export function stepSim(sim, input, dt) {
     p.shield = Math.min(sim.stats.shieldMax, p.shield + sim.stats.shieldRegen * dt);
   }
   p.hurtFlash = Math.max(0, p.hurtFlash - dt * 2.4);
+  p.scrapeCd = Math.max(0, p.scrapeCd - dt);
   p.laserCd -= dt;
   p.shieldFlash = Math.max(0, p.shieldFlash - dt * 2.8);
 
@@ -687,8 +713,7 @@ export function stepSim(sim, input, dt) {
     }
     if (sim.zone === 'planet' && l.life > 0 && l.y < Math.max(terrainHeight(l.x, l.z), 0)) l.life = 0;
   }
-  sim.lasers = sim.lasers.filter((l) => l.life > 0);
-
+  compactAlive(sim.lasers);
 
   // Energy balls: fly forward, burst on impact / terrain / expiry.
   for (const b of sim.balls) {
@@ -701,7 +726,7 @@ export function stepSim(sim, input, dt) {
     if (!hit && sim.zone === 'planet' && b.y < Math.max(terrainHeight(b.x, b.z), 0) + 2) hit = true;
     if (hit) { ballImpact(sim, b); b.life = 0; }
   }
-  sim.balls = sim.balls.filter((b) => b.life > 0);
+  compactAlive(sim.balls);
 
   // Enemy bolts.
   for (const b of sim.bolts) {
@@ -720,7 +745,7 @@ export function stepSim(sim, input, dt) {
       b.life = 0;
     }
   }
-  sim.bolts = sim.bolts.filter((b) => b.life > 0);
+  compactAlive(sim.bolts);
 
   // Gate transitions.
   if (!sim.over && !sim.freeFlight) {

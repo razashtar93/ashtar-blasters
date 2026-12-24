@@ -4,13 +4,16 @@
 // it. Static scenery is built in scenes.js, fallback hulls in
 // procedural.js, dressed capital models in enemy-models.js.
 import * as THREE from 'three';
-import { terrainHeight, hash2, LOD, lodLevel } from './config.js?v=3.0.0';
-import { textures, envTexture, createPostFX, gfxTime, sunDirection } from './gfx.js?v=3.0.0';
-import { loadModels, makeModel, instancedPart, modelReady, loadedModelCount, modelSource } from './assets.js?v=3.0.0';
-import { buildPlayerShip, buildDrone, buildFighter, buildTurret, buildBoss } from './procedural.js?v=3.0.0';
-import { buildSpaceScene, buildPlanetScene } from './scenes.js?v=3.0.0';
-import { buildSiphonTower, buildCrescent, buildCapitalShip } from './enemy-models.js?v=3.0.0';
-import { createFx } from './effects.js?v=3.0.0';
+import { terrainHeight, hash2, LOD, lodLevel } from './config.js?v=3.0.1';
+import { textures, envTexture, createPostFX, gfxTime, sunDirection } from './gfx.js?v=3.0.1';
+import { loadModels, makeModel, instancedPart, modelReady, loadedModelCount, modelSource } from './assets.js?v=3.0.1';
+import { buildPlayerShip, buildDrone, buildFighter, buildTurret, buildBoss } from './procedural.js?v=3.0.1';
+import { buildSpaceScene, buildPlanetScene } from './scenes.js?v=3.0.1';
+import { buildSiphonTower, buildCrescent, buildCapitalShip } from './enemy-models.js?v=3.0.1';
+import { createFx } from './effects.js?v=3.0.1';
+import { createChaseCamera, snapChaseCamera, chaseCameraStep } from './camera.js?v=3.0.1';
+import { runPrewarmSteps } from './perf.js?v=3.0.1';
+import { applyPlanetAssets } from './planet-assets.js?v=3.0.1';
 
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
@@ -38,10 +41,13 @@ export function createWorld(canvas) {
   let currentAsteroids = [];
   const ship = buildPlayerShip();
   const enemyMeshes = new Map();
-  let camPos = new THREE.Vector3(0, 40, 380);
+  const enemyPool = new Map(); // kind -> reusable meshes (no clone spikes on spawn)
+  const seenEnemies = new Set(); // reused every frame, no allocation
+  const chase = createChaseCamera(); // deadzone frame, see camera.js
   let shake = 0;
-  let quality = 'auto';
-  let pixelRatioCap = 2;
+  let quality = 'auto'; // user setting: auto | low | medium | high
+  let qualityTier = 0;  // auto tier: 0 balanced, 1 reduced, 2 low (perf.js)
+  let pixelRatioCap = 1.75;
 
   // Projectile pools.
   const laserPool = [];
@@ -71,19 +77,27 @@ export function createWorld(canvas) {
     ...laserPool, ...boltPool, ...flashPool, ...fireballPool, ...shockPool,
     ...lightPool, ...debrisPool];
 
-  function ensureScenes(sim) {
+  // Scenes build lazily per zone; prewarm() builds both up front on the
+  // menu so chapter transitions never pay construction cost mid-game.
+  function ensureSpaceScene(sim) {
     currentAsteroids = sim.asteroids;
     if (!spaceScene) {
       spaceScene = buildSpaceScene(sim, envSpace);
       spaceScene.add(...fxObjects());
       updateAsteroidLod(sim.player);
     }
+  }
+  function ensurePlanetScene(sim) {
     if (!planetScene) {
       planetScene = buildPlanetScene(envPlanet);
       applyQualityToPlanet();
-      if (assetsApplied) applyPlanetAssets();
+      if (assetsApplied) { applyPlanetAssets(planetScene); lodTimer = 0; }
       updatePlanetLod(sim.player);
     }
+  }
+  function ensureScenes(sim) {
+    if (sim.zone === 'planet') ensurePlanetScene(sim);
+    else ensureSpaceScene(sim);
   }
 
   function attachTo(scene) {
@@ -103,21 +117,40 @@ export function createWorld(canvas) {
     camera.updateProjectionMatrix();
   }
 
+  const lowTier = () => quality === 'low' || (quality === 'auto' && qualityTier >= 2);
   function applyQualityToPlanet() {
     if (!planetScene) return;
     const u = planetScene.userData;
-    u.clouds.visible = quality !== 'low';
-    u.sunLight.castShadow = quality !== 'low';
-    u.sunLight.shadow.mapSize.set(quality === 'high' ? 2048 : 1536, quality === 'high' ? 2048 : 1536);
-    if (u.sunLight.shadow.map) { u.sunLight.shadow.map.dispose(); u.sunLight.shadow.map = null; }
+    u.clouds.visible = !lowTier();
+    u.sunLight.castShadow = !lowTier();
+    const shadowSize = quality === 'high' ? 2048 : qualityTier >= 1 ? 1024 : 1536;
+    if (u.sunLight.shadow.mapSize.x !== shadowSize) {
+      u.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+      if (u.sunLight.shadow.map) { u.sunLight.shadow.map.dispose(); u.sunLight.shadow.map = null; }
+    }
   }
-  function setQuality(q) {
-    quality = q;
-    pixelRatioCap = q === 'low' ? 1.25 : q === 'high' ? 2.5 : 2;
-    postEnabled = q !== 'low'; // Low: no bloom pass, no shadows, fewer props
+  function applyQuality() {
+    // Fill rate is the phone killer: pixel-ratio cap first, then bloom,
+    // then shadows. Balanced still looks like the full game.
+    pixelRatioCap = quality === 'high' ? 2.5
+      : quality === 'low' ? 1.25
+      : quality === 'medium' ? 2
+      : [1.75, 1.4, 1.25][qualityTier];
+    postEnabled = !lowTier();
     resize();
     applyQualityToPlanet();
     lodTimer = 0; // force LOD refresh at the new density
+  }
+  function setQuality(q) {
+    quality = q;
+    if (q === 'auto') qualityTier = 0;
+    applyQuality();
+  }
+  // Adaptive step-down/up from the governor in main.js (auto mode only).
+  function setQualityTier(tier) {
+    if (quality !== 'auto' || tier === qualityTier) return;
+    qualityTier = tier;
+    applyQuality();
   }
 
 
@@ -126,7 +159,9 @@ export function createWorld(canvas) {
   // full mesh, far ones a cheap impostor, and tiny props are culled.
   // Reassignment runs a few times a second, not per frame.
   let lodTimer = 0;
-  const density = () => (quality === 'low' ? 0.45 : 1);
+  let lastLodPos = { x: 1e9, y: 0, z: 0 };
+  let lastLodZone = null;
+  const density = () => (lowTier() ? 0.45 : qualityTier === 1 ? 0.75 : 1);
   function updateAsteroidLod(player) {
     if (!spaceScene) return;
     const u = spaceScene.userData;
@@ -250,7 +285,7 @@ export function createWorld(canvas) {
     crescent: () => buildCrescent(),
     boss: () => buildCapitalShip(),
   };
-  const builders = {
+  const rawBuilders = {
     drone: () => MODEL_BUILDERS.drone() || buildDrone(),
     fighter: () => MODEL_BUILDERS.fighter() || buildFighter(),
     brute: () => MODEL_BUILDERS.brute() || buildFighter(),
@@ -259,16 +294,23 @@ export function createWorld(canvas) {
     crescent: () => MODEL_BUILDERS.crescent() || buildBoss(),
     boss: () => MODEL_BUILDERS.boss() || buildBoss(),
   };
+  const builders = {};
+  for (const [kind, build] of Object.entries(rawBuilders)) {
+    builders[kind] = () => { const m = build(); m.userData.enemyKind = kind; return m; };
+  }
 
   // Siphon tower: alien base model stretched tall + pulsing core + shield.
   function syncEnemies(sim, scene, dt) {
-    const seen = new Set();
+    const seen = seenEnemies;
+    seen.clear();
     for (const e of sim.enemies) {
       if (!e.alive) continue;
       seen.add(e.id);
       let mesh = enemyMeshes.get(e.id);
       if (!mesh) {
-        mesh = builders[e.kind]();
+        const pool = enemyPool.get(e.kind);
+        mesh = (pool && pool.pop()) || builders[e.kind]();
+        mesh.visible = true;
         enemyMeshes.set(e.id, mesh);
         scene.add(mesh);
       }
@@ -307,7 +349,14 @@ export function createWorld(canvas) {
     for (const [id, mesh] of enemyMeshes) {
       if (!seen.has(id)) {
         mesh.parent?.remove(mesh);
+        mesh.visible = false;
         enemyMeshes.delete(id);
+        // Recycle instead of dropping for GC; kind is stamped at build.
+        const kind = mesh.userData.enemyKind;
+        if (kind) {
+          if (!enemyPool.has(kind)) enemyPool.set(kind, []);
+          if (enemyPool.get(kind).length < 8) enemyPool.get(kind).push(mesh);
+        }
       }
     }
   }
@@ -331,6 +380,7 @@ export function createWorld(canvas) {
     for (const ev of events) {
       if (ev.type === 'explosion') {
         explodeFx(ev.x, ev.y, ev.z, ev.scale || 1, ev.big);
+        if (ev.big) shake = Math.max(shake, 0.55);
       } else if (ev.type === 'ballChargeStart') {
         chargeWave.position.set(ev.x, ev.y, ev.z);
         chargeWave.visible = true; chargeWave.userData.life = 0.9;
@@ -354,7 +404,7 @@ export function createWorld(canvas) {
         emit(sparks, ev.x, ev.y + 2, ev.z, 16, 30, [1, 0.75, 0.35], [0.6, 0.3, 0.1], 0.6, 3.4, 0.9, 4, 9);
         emit(smokeSys, ev.x, ev.y + 3, ev.z, 8, 12, [0.4, 0.36, 0.3], [0.2, 0.18, 0.16], 1.4, 6, 0.4, 10, 7);
       } else if (ev.type === 'playerHit' || ev.type === 'crash') {
-        shake = Math.max(shake, 0.65);
+        shake = Math.max(shake, ev.fatal ? 1.2 : 0.65);
         if (ev.type === 'playerHit' && !ev.shielded) {
           // hull sparks off the ship itself
           burst(ship.position.x, ship.position.y, ship.position.z, 12, 30,
@@ -366,7 +416,7 @@ export function createWorld(canvas) {
 
   // Menu backdrop: slow orbit around the ship in the space sector.
   function renderMenu(sim, t) {
-    ensureScenes(sim);
+    ensureSpaceScene(sim);
     gfxTime.value = t;
     renderer.info.reset();
     attachTo(spaceScene);
@@ -407,22 +457,29 @@ export function createWorld(canvas) {
     ensureScenes(sim);
     gfxTime.value = sim.time;
     renderer.info.reset();
+    const p = sim.player;
     lodTimer -= dt;
     if (lodTimer <= 0) {
-      lodTimer = 0.45;
-      if (sim.zone === 'space') updateAsteroidLod(sim.player);
-      else updatePlanetLod(sim.player);
+      lodTimer = 0.6;
+      // LOD reassignment loops thousands of instances and re-uploads the
+      // instance buffers — a classic spike. Skip it when barely moved.
+      const moved = Math.hypot(p.x - lastLodPos.x, p.y - lastLodPos.y, p.z - lastLodPos.z);
+      if (moved > 36 || lastLodZone !== sim.zone) {
+        lastLodPos = { x: p.x, y: p.y, z: p.z };
+        lastLodZone = sim.zone;
+        if (sim.zone === 'space') updateAsteroidLod(sim.player);
+        else updatePlanetLod(sim.player);
+      }
     }
     const scene = sim.zone === 'space' ? spaceScene : planetScene;
     attachTo(scene);
-    const p = sim.player;
 
     ship.visible = sim.over !== 'defeat';
     ship.position.set(p.x, p.y, p.z);
     ship.rotation.order = 'YXZ';
     ship.rotation.y = p.yaw;
     ship.rotation.x = -p.pitch;
-    ship.rotation.z = p.roll;
+    ship.rotation.z = p.roll * 1.12; // bank reads clearly in the stable frame
     const throttle = 0.25 + p.throttle * 0.85;
     animateShipFx(sim, sim.time, throttle);
     if (ship.userData.shieldBubble) {
@@ -553,32 +610,24 @@ export function createWorld(canvas) {
       u.sunLight.target.position.set(sx, 0, sz);
     }
 
-    // Chase camera: behind and above, smoothed, with throttle FOV kick + shake.
+    // Chase camera (camera.js): the screen is a stable frame with a
+    // deadzone — the ship offsets/banks inside it when steering, and the
+    // frame itself only trails after it. Never rigidly locked to heading.
     const portrait = camera.aspect < 1;
-    const back = portrait ? 47 : 30, up = portrait ? 15 : 10.5;
-    tmpA.set(
-      p.x + Math.sin(p.yaw) * Math.cos(p.pitch) * back,
-      p.y - Math.sin(p.pitch) * back * 0.55 + up,
-      p.z + Math.cos(p.yaw) * Math.cos(p.pitch) * back,
-    );
+    chaseCameraStep(chase, p, dt, {
+      back: portrait ? 50 : 34, up: portrait ? 16 : 11, portrait,
+    });
     if (sim.zone === 'planet') {
-      const floor = Math.max(terrainHeight(tmpA.x, tmpA.z), 0) + 6;
-      if (tmpA.y < floor) tmpA.y = floor;
+      const floor = Math.max(terrainHeight(chase.x, chase.z), 0) + 6;
+      if (chase.y < floor) chase.y = floor;
     }
-    const blend = Math.min(1, dt * 5.2);
-    camPos.lerp(tmpA, blend);
     shake = Math.max(0, shake - dt * 1.7);
-    camera.position.copy(camPos);
+    camera.position.set(chase.x, chase.y, chase.z);
     if (shake > 0) {
       camera.position.x += (Math.random() - 0.5) * shake * 2.4;
       camera.position.y += (Math.random() - 0.5) * shake * 2.4;
     }
-    tmpB.set(
-      p.x - Math.sin(p.yaw) * Math.cos(p.pitch) * 62,
-      p.y + Math.sin(p.pitch) * 62 + 3,
-      p.z - Math.cos(p.yaw) * Math.cos(p.pitch) * 62,
-    );
-    camera.lookAt(tmpB);
+    camera.lookAt(chase.lookX, chase.lookY, chase.lookZ);
     const targetFov = 66 + p.throttle * 10;
     if (Math.abs(camera.fov - targetFov) > 0.05) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
@@ -589,8 +638,13 @@ export function createWorld(canvas) {
   }
 
   function snapCamera(sim) { lodTimer = 0;
-    const p = sim.player;
-    camPos.set(p.x + Math.sin(p.yaw) * 30, p.y + 10.5, p.z + Math.cos(p.yaw) * 30);
+    const portrait = camera.aspect < 1;
+    snapChaseCamera(chase, sim.player, portrait ? 50 : 34, portrait ? 16 : 11);
+  }
+
+  // QA/diagnostics: current chase-frame state (heading lag + steer offset).
+  function cameraInfo() {
+    return { yaw: chase.yaw, pitch: chase.pitch, offsetX: chase.offsetX, offsetY: chase.offsetY };
   }
 
   // Project a world point to screen pixels for HUD markers.
@@ -630,9 +684,10 @@ export function createWorld(canvas) {
         m.add(dm);
       }
     }
-    // Enemies rebuild with models on next sync.
+    // Enemies rebuild with models on next sync (procedural ones dropped).
     for (const mesh of enemyMeshes.values()) mesh.parent?.remove(mesh);
     enemyMeshes.clear();
+    enemyPool.clear();
     // Asteroids: real rock geometry near, PBR rock texture from ambientCG.
     if (spaceScene) {
       const rockPart = instancedPart('rockLarge', 2);
@@ -640,10 +695,10 @@ export function createWorld(canvas) {
         spaceScene.userData.rocksNear.geometry = rockPart.geometry;
       }
       const texLoader = new THREE.TextureLoader();
-      const rockColor = texLoader.load('assets/textures/rock-color.jpg?v=3.0.0');
+      const rockColor = texLoader.load('assets/textures/rock-color.jpg?v=3.0.1');
       rockColor.colorSpace = THREE.SRGBColorSpace;
       rockColor.wrapS = rockColor.wrapT = THREE.RepeatWrapping;
-      const rockNormal = texLoader.load('assets/textures/rock-normal.jpg?v=3.0.0');
+      const rockNormal = texLoader.load('assets/textures/rock-normal.jpg?v=3.0.1');
       rockNormal.wrapS = rockNormal.wrapT = THREE.RepeatWrapping;
       const rockMat = new THREE.MeshStandardMaterial({
         map: rockColor, normalMap: rockNormal, roughness: 0.96, metalness: 0.05,
@@ -652,58 +707,79 @@ export function createWorld(canvas) {
       spaceScene.userData.rocksFar.material = rockMat;
       lodTimer = 0;
     }
-    if (planetScene) applyPlanetAssets();
+    if (planetScene) { applyPlanetAssets(planetScene); lodTimer = 0; }
   }
-  function applyPlanetAssets() {
-    const u = planetScene.userData;
-    if (u.assetsDone) return;
-    u.assetsDone = true;
-    // Alien vegetation instanced among the Earth-like forest.
-    const species = [['treeSpiral', 17], ['treeBlob', 15], ['treeLight', 13]];
-    u.alienTrees = [];
-    species.forEach(([name, height], si) => {
-      const part = instancedPart(name, height, { byHeight: true, ground: true });
-      if (!part) return;
-      const spots = u.treeSpots.filter((_, i) => i % 3 === si);
-      const mesh = new THREE.InstancedMesh(part.geometry, part.material, Math.max(1, spots.length));
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = true;
-      planetScene.add(mesh);
-      u.alienTrees.push({ mesh, spots });
+  // --- Prewarm: pay every construction/compile/upload cost on the menu,
+  // staggered across frames with progress, so gameplay has no spikes at
+  // chapter transitions, first boss sighting, or first explosion.
+  let prewarmed = false;
+  let prewarmTimings = {};
+  async function prewarm(sim, onProgress = () => {}) {
+    if (prewarmed) { onProgress(1, 'Ready'); return prewarmTimings; }
+    prewarmTimings = await runPrewarmSteps([
+      ['Charting the asteroid belt', () => ensureSpaceScene(sim)],
+      ['Growing Verdania', () => ensurePlanetScene(sim)],
+      ['Loading ships', async () => {
+        // Never trap the player on a slow network: procedural fallback
+        // covers anything not arrived within the cap.
+        await Promise.race([loadModels(), new Promise((r) => setTimeout(r, 9000))]);
+        applyAssets();
+      }],
+      ['Waking the Arrowheads', () => {
+        const counts = { drone: 3, fighter: 2, brute: 1, mech: 2, tower: 1, crescent: 1, boss: 1 };
+        for (const [kind, n] of Object.entries(counts)) {
+          if (!enemyPool.has(kind)) enemyPool.set(kind, []);
+          for (let i = 0; i < n; i++) {
+            const m = builders[kind]();
+            m.visible = false;
+            enemyPool.get(kind).push(m);
+          }
+        }
+      }],
+      ['Compiling starlight', () => {
+        attachTo(spaceScene);
+        renderer.compile(spaceScene, camera);
+        uploadTextures(spaceScene);
+      }],
+      ['Compiling Verdania', () => {
+        attachTo(planetScene);
+        renderer.compile(planetScene, camera);
+        uploadTextures(planetScene);
+        attachTo(spaceScene);
+      }],
+    ], onProgress);
+    prewarmed = true;
+    return prewarmTimings;
+  }
+  function uploadTextures(scene) {
+    const seen = new Set();
+    scene.traverse((o) => {
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of mats) {
+        for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'bumpMap']) {
+          const tex = m[key];
+          if (tex && tex.isTexture && !seen.has(tex)) {
+            seen.add(tex);
+            try { renderer.initTexture(tex); } catch { /* upload on first use */ }
+          }
+        }
+      }
     });
-    const bushPart = instancedPart('bush', 4.2, { byHeight: true, ground: true });
-    if (bushPart) { u.bushMesh.geometry = bushPart.geometry; u.bushMesh.material = bushPart.material; }
-    const plantPart = instancedPart('plant', 5, { byHeight: true, ground: true });
-    if (plantPart) {
-      const mesh = new THREE.InstancedMesh(plantPart.geometry, plantPart.material,
-        Math.max(1, u.bushSpots.length));
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      planetScene.add(mesh);
-      u.plantMesh = mesh;
-    }
-    const rockPart = instancedPart('rock', 2.4);
-    if (rockPart) { u.rockMesh.geometry = rockPart.geometry; u.rockMesh.material = rockPart.material; }
-    // Settler base structures: real models around the landing pad.
-    const place = (name, size, x, z, rotY = 0) => {
-      const m = makeModel(name, size, { byHeight: true, ground: true });
-      if (!m) return;
-      m.position.set(x, terrainHeight(x, z), z);
-      m.rotation.y = rotY;
-      planetScene.add(m);
-    };
-    place('baseLarge', 34, 330, -350, 0.4);
-    place('dome', 30, 150, -520, 0);
-    place('dome', 22, 400, -500, 1.2);
-    place('radar', 30, 420, -380, -0.6);
-    for (let i = 0; i < 4; i++) place('solar', 13, 120 + i * 34, -300, 0.25);
-    lodTimer = 0;
   }
+  function perfInfo() {
+    return {
+      prewarmed, prewarmTimings: { ...prewarmTimings },
+      quality, qualityTier, pixelRatioCap, postEnabled,
+      pooledEnemies: [...enemyPool.values()].reduce((a, b) => a + b.length, 0),
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+    };
+  }
+  // Models may finish after prewarm's cap; apply then (menu or next sync).
   const assetsReady = loadModels().then(() => { applyAssets(); return loadedModelCount(); });
 
-  return { renderer, camera, resize, setQuality, render, renderMenu, handleEvents, snapCamera, project,
-    assetsReady, explodeFx,
+  return { renderer, camera, resize, setQuality, render, renderMenu, handleEvents, snapCamera, cameraInfo, project,
+    assetsReady, explodeFx, prewarm, perfInfo, setQualityTier,
     get quality() { return quality; },
     get modelsLoaded() { return loadedModelCount(); },
     modelSource };
