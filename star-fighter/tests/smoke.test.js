@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { loadSave, saveSave } from '../src/storage.js?v=1.1.0';
-import { state } from '../src/state.js?v=1.1.0';
+import { loadSave, saveSave } from '../src/storage.js?v=3.0.0';
+import { state } from '../src/state.js?v=3.0.0';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -18,6 +18,12 @@ test('storage: first visit and corrupt data fall back safely', () => {
   state.progress.best = 7777;
   saveSave(state, mem);
   assert.equal(loadSave(mem).progress.best, 7777);
+  state.upgrades = { lasers: 1, ball: 2, shield: 0, engine: 1 };
+  state.coreEnergy = 2;
+  saveSave(state, mem);
+  const restored = loadSave(mem);
+  assert.deepEqual(restored.upgrades, state.upgrades, 'upgrades persist');
+  assert.equal(restored.coreEnergy, 2, 'core energy persists');
 });
 
 test('every DOM id referenced by ui/main/input exists in index.html', () => {
@@ -49,7 +55,7 @@ test('phone interruptions pause cleanly: hidden tab, cancelled touch, music', ()
   assert.ok(input.includes("addEventListener('blur'"), 'blur clears held input');
   const audio = read('../src/audio.js');
   assert.ok(audio.includes('export function resumeMusic()'));
-  assert.ok(audio.includes('beethoven5-loop.ogg'), 'recorded music loop, plays on silent');
+  assert.ok(audio.includes('observing-the-star.ogg'), 'recorded CC0 music loop, plays on silent');
 });
 
 test('dev mode buttons exist for planet, boss, victory, defeat', () => {

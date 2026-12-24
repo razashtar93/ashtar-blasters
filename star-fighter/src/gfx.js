@@ -1,8 +1,8 @@
-// Graphics upgrade kit (v1.1.0): procedural PBR-ish textures (all generated
+// Graphics upgrade kit (v1.1.0, kept): procedural PBR-ish textures (all generated
 // in code, no external assets), shader water/sky, billboard clouds and a
 // compact custom bloom post pass. Rendering only; no game state lives here.
 import * as THREE from 'three';
-import { hash2, fbm, terrainHeight, WORLD } from './config.js?v=1.1.0';
+import { hash2, terrainHeight, WORLD } from './config.js?v=3.0.0';
 
 // Shared shader clock (wind sway, water, clouds). Updated once per frame.
 export const gfxTime = { value: 0 };
@@ -29,7 +29,7 @@ function tileFbm(x, y, period, octaves = 4) {
   return sum / norm;
 }
 
-function canvasTexture(w, h, draw, { srgb = true, repeat = null, aniso = 4 } = {}) {
+export function canvasTexture(w, h, draw, { srgb = true, repeat = null, aniso = 4 } = {}) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);

@@ -1,7 +1,7 @@
-// Audio: synthesized SFX (WebAudio) + a recorded classical music loop played
-// as a media file. On iPhone the silent switch mutes WebAudio SFX but a
-// recorded track still plays — same behavior Raz already knows from the
-// other games. Everything starts from a user gesture (Play).
+// Audio: synthesized SFX (WebAudio) + recorded CC0 space-ambient music
+// ("Observing the Star" by yd, OpenGameArt, CC0 — see ASSETS.md) played as
+// a media file, so it keeps playing on iPhone silent while WebAudio SFX
+// mute. Everything starts from a user gesture (Play).
 let ctx = null;
 let master = null;
 let settings = { sfx: true, music: true };
@@ -11,11 +11,9 @@ let musicWanted = false;
 export function initAudio(nextSettings) {
   settings = nextSettings;
   if (!musicEl && typeof Audio !== 'undefined') {
-    // Shared with the sibling games in this repo (identical file, already
-    // published at the repo root) so it is not duplicated per game.
-    musicEl = new Audio('../assets/music/beethoven5-loop.ogg');
+    musicEl = new Audio('assets/music/observing-the-star.ogg');
     musicEl.loop = true;
-    musicEl.volume = 0.42;
+    musicEl.volume = 0.5;
     musicEl.preload = 'auto';
   }
   if (ctx) { ctx.resume?.(); return; }
@@ -61,10 +59,24 @@ export const sfx = {
   hit() { tone(1250, 0.05, { vol: 0.06 }); },
   lock() { tone(1560, 0.07, { type: 'sine', vol: 0.09 }); tone(1560, 0.07, { type: 'sine', vol: 0.09, delay: 0.1 }); },
   noLock() { tone(300, 0.12, { type: 'square', vol: 0.06 }); },
-  missile() { noise(0.5, 0.16, 0, 1200); tone(220, 0.45, { type: 'sawtooth', vol: 0.07, slide: 520 }); },
+  ballCharge() { tone(160, 1.5, { type: 'sine', vol: 0.12, slide: 1350 }); },
+  ballReady() { tone(1560, 0.16, { type: 'sine', vol: 0.12 }); tone(2090, 0.22, { type: 'sine', vol: 0.1, delay: 0.09 }); },
+  ballFire() {
+    tone(180, 0.5, { type: 'sine', vol: 0.16, slide: 1500 });
+    tone(72, 0.85, { type: 'triangle', vol: 0.34, slide: -38, delay: 0.16 });
+    noise(0.7, 0.2, 0.14, 5200);
+  },
+  ballDischarge() { tone(1200, 0.7, { type: 'sine', vol: 0.1, slide: -950 }); noise(0.5, 0.08, 0, 3000); },
+  ballWarning() { tone(980, 0.12, { type: 'square', vol: 0.07 }); tone(980, 0.12, { type: 'square', vol: 0.07, delay: 0.18 }); },
+  drone() { tone(1760, 0.09, { type: 'sine', vol: 0.035, slide: -700 }); },
+  comms() { tone(1180, 0.06, { type: 'sine', vol: 0.06 }); tone(880, 0.08, { type: 'sine', vol: 0.05, delay: 0.07 }); },
+  upgrade() { [523, 784, 1047, 1568].forEach((f, i) => tone(f, 0.28, { type: 'triangle', vol: 0.13, delay: i * 0.09 })); },
+  enrage() { tone(98, 0.9, { type: 'sawtooth', vol: 0.2, slide: 60 }); tone(147, 0.9, { type: 'square', vol: 0.1, slide: 40 }); },
   explosion(big) {
-    noise(big ? 1.1 : 0.55, big ? 0.4 : 0.24, 0, 900);
-    tone(big ? 55 : 80, big ? 1.0 : 0.5, { type: 'triangle', vol: 0.3, slide: -35 });
+    noise(big ? 1.5 : 0.7, big ? 0.46 : 0.28, 0, 750);
+    noise(0.35, 0.22, 0, 4200); // initial crack
+    tone(big ? 46 : 68, big ? 1.4 : 0.7, { type: 'triangle', vol: 0.36, slide: -28 });
+    tone(big ? 92 : 130, 0.5, { type: 'sine', vol: 0.18, slide: -60, delay: 0.05 });
   },
   playerHit() { tone(150, 0.16, { type: 'sawtooth', vol: 0.14, slide: -70 }); noise(0.12, 0.1); },
   crash() { noise(0.35, 0.3, 0, 700); tone(90, 0.35, { type: 'triangle', vol: 0.25, slide: -40 }); },

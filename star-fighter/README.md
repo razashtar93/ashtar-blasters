@@ -1,27 +1,42 @@
-# Starfighter: Guardians of the Planet 🚀
+# Starfighter: Guardians of Verdania 🚀
 
-A third-person 3D fighter-spaceship game for the phone browser. You fly one
-connected campaign across two zones:
+A third-person 3D fighter-spaceship game for the phone browser, with a
+story told in chapters. **Version 3.0.0.**
 
-1. **Space sector** — starfield, sun, moon, the planet below, an asteroid
-   belt to weave through, rogue drones, and finally the capital ship
-   *Dreadnought*.
-2. **Planet surface** — descend through the gate into a full world: sky,
-   ocean, a winding river, forests, desert dunes, snow-capped mountains,
-   drifting clouds, an enemy base with turrets and fighters.
+**The story.** Humanity spread across the galaxy; its forces are
+color-coded — the **Blue Watch** guards the colonies, Green is the galactic
+military, White researches, Yellow negotiates, Red is undecided.
+**Captain Rio** of the Blue Watch patrols several colonies in the
+**Blue Arrow**, with six unmanned **Arrowhead** drones flying spearhead
+ahead of her (3 right, 3 left; they scatter to targets in battle).
+A distress call comes from **Verdania**, a warm farming and fishing world
+of golden export fields, lakes, greenhouses and family communities.
+Rio jumps there by hyperspace (the trapezoid stern engine) and finds a
+**Gorgak** vanguard — hungry cyborg aliens eating the planet through
+siphon towers, guarded by a crescent cruiser and an organic mothership.
+Rio does not know it is only a vanguard… until the final signal.
 
-Missions chain: clear the belt → descend → silence the ground defenses →
-return to orbit → destroy the capital ship. Score, hull/shield, lock-on,
-homing missiles, radar, and a free-flight mode after victory.
+**Weapons.** Intake lasers (hold FIRE) and the magnetic **energy ball**:
+press PULSE once to charge (wave core → engines, ball forms ahead),
+press again to release. It bursts on impact, stuns Gorgak and drops
+shields. A charged ball cannot be held — after 5 seconds (with warning)
+it safe-discharges. Cooldown between shots is independent of charging.
 
-The game UI is in **English** (Raz's choice for this game). Development
-material is English too.
+Story is delivered in parts, all skippable and semi-transparent: intro
+card, hyperspace jump, briefing before each chapter, radio comms, ending
+card. Between chapters you earn **Core Energy** for upgrades (triple
+lasers, ball overcharge, shield, engine/Arrowheads), persisted locally.
 
-**Version 1.1.0** — shown small in the bottom-left corner of the menu, and
-used as the cache-bust (`?v=1.1.0`) on the entry script, the Three.js
-vendor bundle and every relative module import. A test fails if any of
-these disagree. To bump: update the label in `index.html`, `VERSION` in
-`src/config.js`, and every `?v=` in `index.html` and `src/*.js`.
+**Chapters:** 1. Silence in Orbit → 2. Descent into Fire (normal flight
+down) → 3. Heart of the Fields (shielded siphon tower + crescent cruiser)
+→ 4. Return to Orbit → 5. The Devourer (organic mothership boss).
+
+**Version 3.0.0** — shown small in the bottom-left corner of the menu, and
+used as the cache-bust (`?v=3.0.0`) on the entry script, vendor bundles,
+every relative module import and every model/texture URL. A test fails if
+any of these disagree. To bump: update the label in `index.html`,
+`VERSION` in `src/config.js`, and every `?v=` in `index.html`, `src/*.js`
+and `vendor/GLTFLoader.js` / `vendor/BufferGeometryUtils.js`.
 
 ## Run it locally (from a clean machine)
 
@@ -34,126 +49,141 @@ python3 -m http.server 8000
 ```
 
 Then open **http://localhost:8000/star-fighter/** — you should see the
-STARFIGHTER menu with the ship orbiting in space behind it, and
-"Version 1.1.0" in the bottom-left corner.
+STARFIGHTER menu with the Blue Arrow orbiting above Verdania, and
+"Version 3.0.0" in the bottom-left corner.
 
 On the phone, landscape is the primary orientation; portrait is playable
 too. Add to home screen for true fullscreen on iPhone.
 
-## Controls
+## Controls — like a plane
+
+The Blue Arrow **always flies forward; it can never stand still.**
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
-| Steer (push up = climb) | Left joystick | WASD / arrows |
-| Fire twin lasers (hold) | 🎯 FIRE | Space |
-| Homing missile (needs lock) | 🚀 MISSILE | F |
-| Boost (hold) | 🔥 BOOST | Shift |
-| Brake | — | B |
+| Steer: up = nose up, down = nose down, left/right = turn (banks into turn) | Left joystick | WASD / arrows |
+| Throttle (speed; zero throttle still flies) | Vertical slider, right edge | R / F or Shift / Ctrl |
+| Fire lasers (hold) | 🎯 FIRE | Space |
+| Energy ball: press to charge, press again to release (5s safe discharge) | ⚡ PULSE | E |
 | Pause | ❚❚ button | P / Esc |
 
-A red ring around the crosshair means a target is locked; lasers bend
-toward it and missiles home on it. The shield recharges after a few
-seconds without taking fire.
+No homing missiles, no boost button. A red ring means a target is locked
+and lasers bend toward it. Your six **Arrowhead drones** fly spearhead ahead of you, absorb first
+fire, and scatter 3-right / 3-left to their own targets in battle.
+without taking fire, and ripples visibly when a hit lands on it.
 
 ## Architecture
 
 Modules split by concern, dependencies one-way, no cycles (tested):
 
-- `src/config.js` — content/tuning as data, deterministic terrain + biome
-  functions, asteroid field. Shared by sim, renderer and tests so they all
-  agree on the same world.
-- `src/sim.js` — **pure simulation**: flight model, weapons, enemy AI,
-  damage, mission chain, zone transitions. No DOM, no Three.js;
-  unit-tested in Node.
-- `src/world.js` — Three.js rendering only: both zone scenes (instanced
-  trees/asteroids/clouds/stars), ship and enemy models built from
-  primitives, projectile/particle pools, chase camera, HUD projection.
-- `src/gfx.js` — the v1.1.0 graphics kit: procedural textures, shader
-  water/sky, billboard clouds, wind sway, baked AO helpers, bloom post.
-- `src/input.js` — touch joystick + buttons + keyboard; clears held input
-  on touchcancel/blur.
-- `src/audio.js` — synthesized WebAudio SFX + recorded music loop.
-- `src/ui.js` — menu/settings/pause/end overlays, HUD, markers, radar.
-  Actions are injected from `main.js`; it never imports the world.
-- `src/state.js`, `src/storage.js` — screen/settings state, localStorage
-  save with first-visit/corrupt fallbacks.
-- `src/main.js` — small composition root: wires everything, runs the
-  frame loop, owns pause-on-interruption and transition fades.
-- `vendor/three.module.min.js` — Three.js (MIT), vendored like the sibling
-  games so the page works with no build step and no CDN.
-- `index.html` — markup + all CSS, including safe-area-inset offsets for
-  every fixed control/HUD element.
+- `src/config.js` — content/tuning as data: flight/magnetic energy ball (press to charge, press to release; 5s safe discharge)
+  types, missions, **story text** (intro/briefings/comms/ending), upgrades,
+  deterministic terrain/biome functions, asteroid field, LOD bands.
+- `src/sim.js` — **pure simulation**: GTA-plane flight (smoothed stick,
+  pitch/yaw/bank, throttle with a hard minimum speed), lasers, magnetic energy ball (press to charge, press to release; 5s safe discharge)
+  Arrowhead flock, Gorgak behaviors (scout/flyer/brute manta ships, mech
+  walkers with mortar arcs, shielded siphon tower, enraging capital ship),
+  Core Energy upgrades, story comms events, zone transitions. No DOM, no
+  Three.js; unit-tested in Node.
+- `src/assets.js` — loads the real CC0 glTF models, normalizes
+  scale/centering/orientation, extracts instanced geometry for
+  trees/rocks/bushes. Procedural fallbacks stay if a model fails.
+- `src/world.js` — Three.js renderer + per-frame sync only: renderer/camera,
+  mesh↔sim sync (ship, Arrowheads, enemies, projectiles), LOD assignment,
+  quality tiers, chase camera, HUD projection. Reads the sim, never
+  mutates it. (Split from a 2,029-line god file in the v3.0.0 audit.)
+- `src/scenes.js` — static zone construction: space sector (asteroid belt,
+  sun/moon, gates) and Verdania surface (terrain, ocean, field patchwork,
+  settlements, vegetation placement).
+- `src/procedural.js` — primitive-built fallback hulls (player ship, drone,
+  fighter, turret, boss) shown until/unless glTF models load.
+- `src/enemy-models.js` — dressed capital models: siphon tower, crescent
+  cruiser, organic mothership (real hull + core/shield/glow/lights).
+- `src/effects.js` — pooled FX: particle systems, explosion kit (shader
+  fireball, shockwave, debris, light flash), energy-ball meshes, Arrowhead
+  drone meshes. Pre-allocated ring buffers; the frame loop allocates
+  nothing here.
+- `src/gfx.js` — procedural textures, shader water/sky, clouds, wind,
+  baked AO, bloom post.
+- `src/input.js` — joystick + FIRE/magnetic energy ball (press to charge, press to release; 5s safe discharge)
+  held input on touchcancel/blur.
+- `src/audio.js` — synthesized SFX + recorded CC0 music loop.
+- `src/ui.js` — menu/settings/pause/end, semi-transparent HUD (small
+  mission chip in the corner, radio comms line), story/briefing/upgrade
+  cards, markers, radar. Actions injected from `main.js`.
+- `src/state.js`, `src/storage.js` — screen/settings state; localStorage
+  save (settings, best/wins, **upgrades + Core Energy**) with fallbacks.
+- `src/main.js` — composition root: story flow (intro → briefing → play →
+  upgrades between chapters → ending), pause-on-interruption, fades.
+- `vendor/` — Three.js r160 + GLTFLoader (MIT), vendored, no CDN.
+- `assets/` — CC0 models/textures/music; see `ASSETS.md` for provenance.
+- `index.html` — markup + CSS, safe-area-inset offsets everywhere.
 
-Invariants worth knowing:
+Invariants: sim is the single source of truth; terrain height/biome are
+pure functions shared by mesh/placement/collision; HUD/controls show only
+in gameplay and are semi-transparent; hidden tab pauses game + music;
+cancelled touches never stick; pixel ratio capped, scenery instanced.
 
-- The sim is the single source of truth; the renderer only reads it.
-- Terrain height/biome are pure functions of (x, z) — the mesh, tree
-  placement, turret placement and collision all sample the same function.
-- Touch controls and HUD show only during gameplay; menus stay scrollable
-  (zoom/selection lock is scoped to `body.playing`).
-- Hidden tab or lost focus pauses the game and the music; a cancelled
-  touch can never leave fire/boost/stick held.
-- Pixel ratio is capped (2, or 1.25 on Low / auto-degrade) and heavy
-  scenery is instanced, for iPhone performance.
+## How to change things
 
-## Graphics (v1.1.0 upgrade)
+- **Balance / weapons / flight feel** — numbers live in `src/config.js`
+  (`PLAYER`, `ENEMIES`, `WORLD`); rules live in `src/sim.js`. Add a test in
+  `tests/sim.test.js` for any rule change.
+- **Story text / chapters** — `STORY` and `MISSIONS` in `src/config.js`;
+  delivery flow (intro → briefing → comms → ending) in `src/main.js`,
+  card rendering in `src/ui.js`.
+- **Player ship / drones / enemies (look)** — model files + fallback chains
+  in `src/assets.js` (`MODEL_FILES`); primitive fallbacks in
+  `src/procedural.js`; capital-ship dressing in `src/enemy-models.js`.
+  Record provenance/license in `ASSETS.md` and Settings credits.
+- **Planet / space scenery** — `src/scenes.js`; shared terrain height/biome
+  are pure functions in `src/config.js` (mesh, placement and collision all
+  read the same source).
+- **Effects / explosions / energy ball visuals** — `src/effects.js`.
+- **HUD / menus / touch controls** — markup+CSS in `index.html`, behavior in
+  `src/ui.js` + `src/input.js`. Keep HUD panels ≤0.25 alpha (tested).
+- **Version bump** — menu label in `index.html`, `VERSION` in
+  `src/config.js`, every `?v=` in `index.html`, `src/*.js`, `vendor/*.js`;
+  a test fails if any disagree.
 
-Built like the professionals do it, within phone-browser limits. Every
-texture is **procedural** (generated in code at startup — no external
-assets, no licenses to track):
+## Assets (real models — see ASSETS.md for provenance)
 
-- **PBR materials + baked light probes** — metalness/roughness hulls with
-  panel/rivet/grime textures, canopy and boss reflections from
-  PMREM-prefiltered environment maps baked once at startup.
-- **Baked / precomputed lighting** where nothing moves: ambient occlusion
-  baked into terrain vertex colors (valleys pre-darkened), canopy and
-  building bases, window glow baked into an emissive texture. Real-time
-  sun shadows only where they matter: a tight shadow camera that follows
-  the player on the planet.
-- **LOD (level of detail)** — near trees are trunk + two wind-swayed canopy
-  layers, far trees are single-cone impostors; near asteroids use a
-  noise-displaced detailed mesh, far ones a plain polyhedron; bushes,
-  cacti and rocks are distance-culled. Bands live in `src/config.js`
-  (`LOD`, `lodLevel`) and are unit-tested. Reassignment runs a few times a
-  second, not per frame.
-- **Mipmapped detail textures** — terrain grain, rock, foliage and bark
-  repeat at close range and prefilter to tiny mips far away, so detail
-  appears as you approach without shimmering at distance. Anisotropic
-  filtering keeps ground detail readable at grazing angles.
-- **Shader water** — animated wave normals, fresnel sky reflection, sun
-  glints, and shoreline foam computed from a baked heightmap texture.
-- **Sky + atmosphere** — gradient sky shader with sun disc/halo/haze,
-  billboard cloud impostors in one instanced draw call, fresnel atmosphere
-  shell and a drifting cloud layer on the planet seen from space.
-- **Post-processing** — a compact custom bloom pass (bright-pass +
-  separable blur at quarter resolution, MSAA half-float scene target),
-  ACES tone mapping, subtle vignette and color grade. Off on Low.
-- **Particles** — shader point systems for fire/sparks and smoke, pooled
-  explosion flashes, laser glow shells, fresnel-faded engine trails.
-- **Performance guardrails** — instancing everywhere (~170 draw calls in a
-  planet frame, ~95 in the boss frame, measured by the QA harness),
-  capped pixel ratio, modest texture sizes, no per-frame allocations in
-  hot loops, quality tiers that actually switch effects.
+Blue Arrow kitbash, Arrowhead drones, Gorgak manta ships, mech, rocks,
+alien trees/bushes/plants and settler base/domes/solar/radar are
+**Quaternius / Mint models (CC0 1.0)**, verified on their source pages on
+2026-12-24. The boss is **"Spaceship Organic" by Tink (CC-BY 4.0,
+Sketchfab)** in its original orange, and the mid-size cruiser is
+**"Alien Crescent Cruiser Mothership" by Jungle Jim (CC-BY 4.0,
+Sketchfab)**; both were merged/decimated/texture-compressed for phone web
+(mothership 10.9 MB → 1.22 MB, crescent 6.5 MB → 0.75 MB) and are credited
+in ASSETS.md and the in-game Settings screen. Asteroids use an
+**ambientCG "Rock 064" PBR texture (CC0)**, resized to 512². Music is
+**"Observing the Star" by yd (CC0, OpenGameArt)**.
+Terrain/sky/water/particles/effects/SFX are procedural.
+
+## Graphics & performance
+
+PBR materials with PMREM environment probes, baked AO in terrain vertex
+colors, real-time sun shadows on the planet (tight player-following
+camera; off on Low), LOD (detailed near / impostor far / culled props,
+reassigned a few times a second), instancing for asteroids/trees/props,
+shader water (waves/fresnel/foam), sky shader, atmosphere shell, bloom
+post pass (off on Low), ACES tone mapping. Quality tiers Low/Auto/High;
+Auto drops to Low once if the frame rate struggles. Draw calls are
+measured by the QA harness (planet and boss frames).
 
 ## Audio
 
-Sound effects are synthesized with WebAudio. Music is a recorded loop of
-Beethoven's Fifth (`../assets/music/beethoven5-loop.ogg`, public-domain
-recording, shared with the sibling games in this repository rather than
-duplicated) played as a media file. Serve from the repository root, as
-above, so that shared path resolves.
-On iPhone the **silent switch mutes the synthesized effects but the
-recorded music keeps playing**. Both have toggles in Settings. Audio
-starts on the Launch tap (browser gesture policy).
+SFX are synthesized with WebAudio (distinct laser/magnetic energy ball (press to charge, press to release; 5s safe discharge)
+upgrade sounds). Music is the recorded CC0 loop above, played as a media
+file: on iPhone the **silent switch mutes SFX but music keeps playing**.
+Both have toggles in Settings. Audio starts on the Launch tap.
 
 ## Settings & dev mode
 
-Settings (gear on the menu, also from pause): music, effects, vibration,
-graphics quality (Low / Auto / High; Auto drops to Low once if the frame
-rate struggles — Low disables the bloom pass and shadows, cuts pixel ratio
-and prop density). The Developer tools section jumps straight to the
-planet, the boss, the victory/defeat screens, toggles invincibility and
-repairs the ship — used for QA of hard-to-reach screens.
+Music, effects, vibration, graphics quality. Developer tools jump to the
+planet/boss/victory/defeat, toggle invincibility, full repair — used for
+QA of hard-to-reach screens.
 
 ## Tests
 
@@ -162,20 +192,32 @@ cd ashtar-blasters/star-fighter
 node --test
 ```
 
-25 tests: simulation (flight, lock-on, lasers, missiles, shield/damage,
-full mission chain through both zone transitions to victory, terrain and
-asteroid collision, enemy fire, biomes), module structure (split, acyclic
-imports, pure sim), version consistency, English-only UI, phone-layout
-CSS invariants, storage fallbacks, DOM-id coverage, interruption handling
-and dev-mode presence.
+36 tests: flight model (pitch/yaw/bank, throttle never-zero, turn radius),
+magnetic energy ball (press to charge, press to release; 5s safe discharge)
+flock formation/scatter, energy-ball charge/discharge/cooldown, upgrades, story completeness, mission chain through both
+zone transitions to victory, collisions, biomes, LOD, module structure,
+version consistency, English-only UI, HUD transparency + corner chip,
+no-missile/no-boost/no-Beethoven, assets ledger, storage persistence
+(including upgrades), DOM-id coverage, interruption handling, dev mode.
 
-## Publishing
+Headless QA (drives the real page in Chromium, screenshots in `qa/shots/`):
+
+```sh
+cd ashtar-blasters
+python3 -m http.server 8123 &
+node star-fighter/qa/qa.mjs
+```
+
+## Publishing (not yet — v3.0.0 is local until Raz approves)
 
 Static hosting via GitHub Pages from the repo root, like the sibling
-games: the game will live at
-`https://razashtar93.github.io/ashtar-blasters/star-fighter/?v=1.1.0`.
-Publishing needs Raz's approval per push; the new folder is ~1.4 MB
-(Three.js vendor + music loop are the big files), so expect the upload to
-split into a few approval cards. Upload assets before/with the code that
+games: `https://razashtar93.github.io/ashtar-blasters/star-fighter/?v=3.0.0`.
+Publishing needs Raz's approval per push. **Binary assets** (22 `.glb`
+models ≈ 3.4 MB, music `.ogg` ≈ 0.8 MB, 3 texture JPEGs) cannot go through
+the text-only snapshot route used for earlier versions; they need a real
+git push of binary files (or an equivalent binary-capable upload), split
+into batches — expect roughly one approval card per push batch, so plan
+for several cards (models first, then music/textures, then code), and warn
+Raz before the first card appears. Upload assets before/with the code that
 references them, then reload the published URL until the menu shows
-"Version 1.1.0" before asking Raz to test (Pages + phone caches lag).
+"Version 3.0.0" before asking Raz to test (Pages + phone caches lag).

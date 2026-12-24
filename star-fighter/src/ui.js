@@ -1,12 +1,14 @@
 // DOM UI: menu, settings, pause, end screens, HUD, markers and radar.
 // Actions are injected from main.js so this module never imports the engine.
-import { currentMission, objectiveTarget, labelOf } from './sim.js?v=1.1.0';
-import { PLAYER } from './config.js?v=1.1.0';
+import { currentMission, objectiveTarget, labelOf } from './sim.js?v=3.0.0';
+import { PLAYER, STORY, UPGRADES } from './config.js?v=3.0.0';
 
 const $ = (id) => document.getElementById(id);
 let actions = {};
 let settings = null;
 let bannerUntil = 0;
+let commsUntil = 0;
+let storyOnNext = null;
 const markerPool = [];
 
 export function initUi(nextActions, nextSettings) {
@@ -23,6 +25,10 @@ export function initUi(nextActions, nextSettings) {
     markerPool.push(el);
   }
   $('playBtn').addEventListener('click', () => actions.play());
+  $('storyBtn').addEventListener('click', () => actions.story());
+  $('storyNextBtn').addEventListener('click', () => { hideStory(); storyOnNext?.(); });
+  $('storySkipBtn').addEventListener('click', () => { hideStory(); storyOnNext?.(); });
+  $('upgradeContinueBtn').addEventListener('click', () => actions.upgradeContinue());
   $('howBtn').addEventListener('click', () => { $('howOverlay').hidden = false; actions.ui(); });
   $('howCloseBtn').addEventListener('click', () => { $('howOverlay').hidden = true; actions.ui(); });
   $('settingsBtn').addEventListener('click', () => openSettings());
@@ -94,6 +100,8 @@ export function showScreen(screen) {
   if (screen === 'menu' || screen === 'victory' || screen === 'defeat') {
     $('settingsOverlay').hidden = true;
     $('howOverlay').hidden = true;
+    $('storyOverlay').hidden = true;
+    $('upgradeOverlay').hidden = true;
   }
   document.body.classList.toggle('playing', screen === 'playing');
 }
@@ -111,13 +119,72 @@ export function showBanner(title, detail, seconds = 4.2) {
   bannerUntil = performance.now() + seconds * 1000;
 }
 
+// Story card (intro / chapter briefing / ending). Semi-transparent,
+// skippable; onNext runs for both Begin and Skip.
+export function showStory(heading, lines, nextLabel, onNext) {
+  $('storyHeading').textContent = heading;
+  $('storyLines').innerHTML = lines.map((l) => `<p>${l}</p>`).join('');
+  $('storyNextBtn').textContent = nextLabel;
+  $('storyOverlay').hidden = false;
+  storyOnNext = onNext;
+}
+export function hideStory() { $('storyOverlay').hidden = true; }
+export function showIntro(onNext) {
+  showStory(STORY.intro.heading, STORY.intro.lines, '▶ Begin Chapter 1', onNext);
+}
+export function showBriefing(missionId, onNext) {
+  const b = STORY.briefings[missionId];
+  if (!b) { onNext?.(); return; }
+  showStory(b.chapter, b.lines, '▶ Fly', onNext);
+}
+export function showEnding(onNext) {
+  showStory(STORY.ending.heading, STORY.ending.lines, '▶ Continue', onNext);
+}
+// Short radio line, small and semi-transparent, auto-hides.
+export function showComms(text, seconds = 4.6) {
+  if (!text) return;
+  $('comms').textContent = '📻 ' + text;
+  $('comms').hidden = false;
+  commsUntil = performance.now() + seconds * 1000;
+}
+export function commsText(ev) {
+  const c = STORY.comms;
+  if (ev.key === 'missionStart' || ev.key === 'objectiveComplete') {
+    return c[ev.key]?.[ev.mission];
+  }
+  return c[ev.key];
+}
+// Core Energy upgrade panel between chapters.
+export function showUpgrades(sim, onPick) {
+  $('upgradeIntro').textContent =
+    `Chapter complete. You salvaged Core Energy — you have ${sim.coreEnergy}. ` +
+    'Spend it to upgrade the Blue Arrow and her Arrowheads, or continue and save it.';
+  const grid = $('upgradeGrid');
+  grid.innerHTML = '';
+  for (const def of UPGRADES) {
+    const level = sim.upgrades[def.id] || 0;
+    const maxed = level >= def.maxLevel;
+    const btn = document.createElement('button');
+    btn.className = 'upgrade-card';
+    btn.disabled = maxed || sim.coreEnergy < def.cost;
+    btn.innerHTML = `<div class="uicon">${def.icon}</div>` +
+      `<div class="uname">${def.name}</div>` +
+      `<div class="udetail">${def.detail}</div>` +
+      `<div class="ulevel">${maxed ? 'MAX' : `Level ${level}/${def.maxLevel} · cost ${def.cost} ⬢`}</div>`;
+    btn.addEventListener('click', () => onPick(def.id));
+    grid.appendChild(btn);
+  }
+  $('upgradeOverlay').hidden = false;
+}
+export function hideUpgrades() { $('upgradeOverlay').hidden = true; }
+
 export function showEnd(sim, progress) {
   const victory = sim.over === 'victory';
   $('endEmoji').textContent = victory ? '🏆' : '💥';
-  $('endTitle').textContent = victory ? 'Victory, Guardian!' : 'Ship destroyed';
+  $('endTitle').textContent = victory ? 'Victory, Blue Watch!' : 'Ship destroyed';
   $('endText').textContent = victory
-    ? 'The Dreadnought is down and the planet breathes again. The belt, the forests and the oceans are safe — thanks to you.'
-    : 'Your fighter broke apart among the stars. The planet still needs its Guardian — launch again.';
+    ? 'The Devourer is down and Verdania breathes again. But a report just transmitted into deep space — it was only a vanguard…'
+    : 'The Blue Arrow broke apart among the stars. Verdania still needs the Blue Watch — launch again, Rio.';
   $('endScore').textContent = sim.score.toLocaleString();
   const mins = Math.floor(sim.time / 60), secs = Math.floor(sim.time % 60);
   $('endStats').innerHTML =
@@ -137,7 +204,7 @@ function clampToEdge(nx, ny) {
 export function updateHud(sim, world) {
   const p = sim.player;
   $('hullFill').style.width = `${Math.max(0, p.hull / PLAYER.hull * 100)}%`;
-  $('shieldFill').style.width = `${Math.max(0, p.shield / PLAYER.shield * 100)}%`;
+  $('shieldFill').style.width = `${Math.max(0, p.shield / sim.stats.shieldMax * 100)}%`;
   $('hullNum').textContent = Math.ceil(p.hull);
   $('shieldNum').textContent = Math.ceil(p.shield);
   $('scoreLine').textContent = `Score ${sim.score.toLocaleString()}`;
@@ -145,7 +212,9 @@ export function updateHud(sim, world) {
   $('speedLine').textContent =
     `Speed ${Math.round(p.speed * 3.6)} km/h · ${sim.zone === 'planet' ? 'Alt' : 'Y'} ${alt} m`;
   const mission = currentMission(sim);
-  $('objectiveTitle').textContent = sim.freeFlight ? 'Free flight' : `Mission ${sim.phaseIndex + 1}/5 · ${mission.title}`;
+  $('objectiveTitle').textContent = sim.freeFlight ? 'Free flight' : `Chapter ${sim.phaseIndex + 1}/5 · ${mission.title}`;
+  $('coreLine').textContent = sim.coreEnergy > 0 ? `⬢ Core Energy ${sim.coreEnergy}` : '';
+  $('coreLine').style.display = sim.coreEnergy > 0 ? '' : 'none';
   const alive = sim.enemies.filter((e) => e.alive).length;
   $('objectiveDetail').textContent = sim.freeFlight
     ? 'No objectives. Enjoy the view.'
@@ -153,9 +222,22 @@ export function updateHud(sim, world) {
       ? ` (${alive} remaining)` : '');
   $('zoneLine').textContent = sim.zone === 'space' ? '◆ Space sector ◆' : '◆ Planet surface ◆';
   $('lockRing').classList.toggle('locked', sim.lockId !== null);
-  $('missileBtn').classList.toggle('cooling', p.missileCd > 0 || sim.lockId === null);
+  const ballBtn = $('empBtn');
+  ballBtn.classList.toggle('cooling', p.ballState === 'cooldown');
+  ballBtn.classList.toggle('charging', p.ballState === 'charging');
+  ballBtn.classList.toggle('charged', p.ballState === 'charged');
+  ballBtn.classList.toggle('warning', p.ballState === 'charged' && p.ballHold <= 2);
+  $('empCd').textContent =
+    p.ballState === 'charging' ? `${Math.round(p.ballCharge * 100)}%` :
+    p.ballState === 'charged' ? `FIRE ${p.ballHold.toFixed(1)}` :
+    p.ballState === 'cooldown' ? `${p.ballCd.toFixed(1)}s` : 'CHARGE';
+  const dronesAlive = sim.drones.filter((d) => d.alive).length;
+  $('droneLine').textContent = `Arrowheads ${dronesAlive}/6`;
+  $('throttleFill').style.height = `${8 + p.throttle * 84}%`;
+  $('throttlePct').textContent = `${Math.round(p.throttle * 100)}%`;
   $('damageVignette').style.opacity = String(Math.min(1, p.hurtFlash));
   if (!$('banner').hidden && performance.now() > bannerUntil) $('banner').hidden = true;
+  if (!$('comms').hidden && performance.now() > commsUntil) $('comms').hidden = true;
 
   updateMarkers(sim, world);
   drawRadar(sim);
@@ -236,7 +318,7 @@ function drawRadar(sim) {
     g.beginPath(); g.arc(C + px, C + py, size, 0, Math.PI * 2); g.fill();
   };
   const target = objectiveTarget(sim);
-  for (const e of sim.enemies) if (e.alive) plot(e.x, e.z, '#f87171', e.kind === 'boss' ? 8 : 5);
+  for (const e of sim.enemies) if (e.alive) plot(e.x, e.z, '#f87171', e.kind === 'boss' ? 8 : e.kind === 'tower' ? 7 : 5);
   if (target) plot(target.x, target.z, '#facc15', 7);
   // Player arrow.
   g.fillStyle = '#7df9ff';

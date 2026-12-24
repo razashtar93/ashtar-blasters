@@ -1,8 +1,9 @@
-// Touch + keyboard input. Virtual joystick (dynamic origin in its zone),
-// hold buttons for fire/boost, tap for missile. Held input is cleared on
-// touchcancel / blur / visibility loss so nothing can stick on.
+// Touch + keyboard input. Left stick steers like a plane (up = nose up,
+// left/right = turn), FIRE holds, PULSE taps (charge/release), throttle slider sets speed
+// (the ship never stops). Held input clears on touchcancel/blur.
 export const input = {
-  steerX: 0, steerY: 0, fire: false, boost: false, brake: false, missile: false,
+  steerX: 0, steerY: 0, fire: false, ball: false,
+  throttle: null, throttleDelta: 0,
 };
 
 const keys = new Set();
@@ -11,7 +12,7 @@ let joyOrigin = { x: 0, y: 0 };
 
 export function clearInput() {
   input.steerX = 0; input.steerY = 0;
-  input.fire = false; input.boost = false; input.brake = false; input.missile = false;
+  input.fire = false; input.ball = false; input.throttleDelta = 0;
   keys.clear();
   joyPointer = null;
   document.querySelectorAll('.touch-btn.held').forEach((el) => el.classList.remove('held'));
@@ -74,32 +75,50 @@ export function initInput({ onPause, onAnyGesture } = {}) {
   zone.addEventListener('touchcancel', () => { joyPointer = null; input.steerX = 0; input.steerY = 0; });
 
   bindHold(document.getElementById('fireBtn'), 'fire');
-  bindHold(document.getElementById('boostBtn'), 'boost');
-  const missileBtn = document.getElementById('missileBtn');
-  missileBtn.addEventListener('pointerdown', (e) => {
+  const empBtn = document.getElementById('empBtn');
+  empBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    input.missile = true; // edge-triggered; main clears after each step
-    missileBtn.classList.add('held');
+    input.ball = true; // edge-triggered; main clears after each step
+    empBtn.classList.add('held');
   });
-  const missileOff = () => missileBtn.classList.remove('held');
-  missileBtn.addEventListener('pointerup', missileOff);
-  missileBtn.addEventListener('pointercancel', missileOff);
-  missileBtn.addEventListener('touchcancel', () => missileOff?.());
+  const empOff = () => empBtn.classList.remove('held');
+  empBtn.addEventListener('pointerup', empOff);
+  empBtn.addEventListener('pointercancel', empOff);
+  empBtn.addEventListener('touchcancel', () => empOff?.());
+  // Throttle slider: drag vertically; value persists (plane throttle).
+  const throttleWrap = document.getElementById('throttleWrap');
+  let throttlePointer = null;
+  const setThrottleFromEvent = (e) => {
+    const rect = throttleWrap.getBoundingClientRect();
+    const t = 1 - (e.clientY - rect.top) / rect.height;
+    input.throttle = Math.max(0, Math.min(1, t));
+  };
+  throttleWrap.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    throttlePointer = e.pointerId;
+    throttleWrap.setPointerCapture?.(e.pointerId);
+    setThrottleFromEvent(e);
+  });
+  throttleWrap.addEventListener('pointermove', (e) => {
+    if (e.pointerId === throttlePointer) setThrottleFromEvent(e);
+  });
+  const throttleEnd = (e) => { if (e.pointerId === throttlePointer) throttlePointer = null; };
+  throttleWrap.addEventListener('pointerup', throttleEnd);
+  throttleWrap.addEventListener('pointercancel', throttleEnd);
+  throttleWrap.addEventListener('touchcancel', () => { throttlePointer = null; });
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     keys.add(e.code);
     if (e.code === 'Space') { input.fire = true; e.preventDefault(); }
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.boost = true;
-    if (e.code === 'KeyF') input.missile = true;
+    if (e.code === 'KeyE') input.ball = true;
     if (e.code === 'KeyP' || e.code === 'Escape') onPause?.();
     syncKeyboardSteer();
   });
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
     if (e.code === 'Space') input.fire = false;
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.boost = false;
-    syncKeyboardSteer();
+        syncKeyboardSteer();
   });
   window.addEventListener('blur', clearInput);
 }
@@ -110,5 +129,7 @@ function syncKeyboardSteer() {
     - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
   input.steerY = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0)
     - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-  input.brake = keys.has('KeyB') || keys.has('ControlLeft');
+  input.throttleDelta =
+    (keys.has('KeyR') || keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0)
+    - (keys.has('KeyF') || keys.has('ControlLeft') ? 1 : 0);
 }

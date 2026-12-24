@@ -1,19 +1,24 @@
 // Composition root: wires sim, world, input, audio and UI; runs the loop.
 // Owns screen flow, pause-on-interruption and zone-transition fades.
-import { createSim, stepSim, jumpToPhase, continueFreeFlight } from './sim.js?v=1.1.0';
-import { createWorld } from './world.js?v=1.1.0';
-import { initInput, input, clearInput } from './input.js?v=1.1.0';
-import { initUi, showScreen, updateHud, showBanner, showEnd, setBestLine } from './ui.js?v=1.1.0';
-import { initAudio, sfx, startMusic, stopMusic, pauseMusic, resumeMusic, applyMusicSetting } from './audio.js?v=1.1.0';
-import { state } from './state.js?v=1.1.0';
-import { loadSave, saveSave } from './storage.js?v=1.1.0';
-import { PLAYER } from './config.js?v=1.1.0';
+import { createSim, stepSim, jumpToPhase, continueFreeFlight, applyUpgrade } from './sim.js?v=3.0.0';
+import { createWorld } from './world.js?v=3.0.0';
+import { initInput, input, clearInput } from './input.js?v=3.0.0';
+import { initUi, showScreen, updateHud, showBanner, showEnd, setBestLine, showIntro, showBriefing, showEnding, showComms, commsText, showUpgrades, hideUpgrades } from './ui.js?v=3.0.0';
+import { initAudio, sfx, startMusic, stopMusic, pauseMusic, resumeMusic, applyMusicSetting } from './audio.js?v=3.0.0';
+import { state } from './state.js?v=3.0.0';
+import { loadSave, saveSave } from './storage.js?v=3.0.0';
+import { PLAYER } from './config.js?v=3.0.0';
 
 const saved = loadSave();
 state.settings = saved.settings;
 state.progress = saved.progress;
+state.upgrades = saved.upgrades;
+state.coreEnergy = saved.coreEnergy;
 
-let sim = createSim();
+let sim = createSim(state.upgrades);
+sim.coreEnergy = state.coreEnergy;
+let storyPaused = false; // story/upgrade card open: world renders, sim waits
+let suppressBriefing = false;
 const world = createWorld(document.getElementById('game'));
 world.setQuality(state.settings.quality);
 world.resize();
@@ -25,20 +30,46 @@ let fade = 0;          // 0..1 white fade for zone transitions
 let fadeDir = 0;
 let fpsAccum = 0, fpsFrames = 0, qualityDropped = false;
 
+let userGestured = false;
+window.addEventListener('pointerdown', () => { userGestured = true; }, { once: true });
+window.addEventListener('keydown', () => { userGestured = true; }, { once: true });
 function vibrate(pattern) {
-  if (state.settings.vibration) navigator.vibrate?.(pattern);
+  if (state.settings.vibration && userGestured && navigator.userActivation?.hasBeenActive !== false) {
+    try { navigator.vibrate?.(pattern); } catch { /* unsupported */ }
+  }
 }
 
 function startGame() {
   initAudio(state.settings);
-  sim = createSim();
+  sim = createSim(state.upgrades);
+  sim.coreEnergy = state.coreEnergy;
   sim.invincible = devInvincible;
   state.screen = 'playing';
   showScreen('playing');
   world.snapCamera(sim);
-  showBanner('Clear the asteroid belt', 'Destroy the rogue drones hiding in the belt.');
-  startMusic();
-  sfx.objective();
+  input.throttle = sim.player.throttle;
+  storyPaused = true;
+  showIntro(() => showHyperspace(() => showBriefing('drones', () => {
+    storyPaused = false;
+    showComms('BLUE WATCH: Gorgak scouts in the belt. Weapons free, Rio.');
+    startMusic();
+    sfx.objective();
+  })));
+}
+// Opening hyperspace jump: trapezoid engine charges, star streaks, exit
+// into the belt. Skippable by tap; world renders behind the overlay.
+function showHyperspace(onDone) {
+  const el = document.getElementById('hyperspaceOverlay');
+  if (!el) { onDone?.(); return; }
+  el.hidden = false;
+  el.classList.remove('jump');
+  void el.offsetWidth; // restart CSS animation
+  el.classList.add('jump');
+  sfx.gate();
+  let done = false;
+  const finish = () => { if (done) return; done = true; el.hidden = true; el.onclick = null; onDone?.(); };
+  el.onclick = finish;
+  setTimeout(finish, 2600);
 }
 
 function endGame() {
@@ -54,7 +85,7 @@ function endGame() {
 }
 
 function pauseGame() {
-  if (state.screen !== 'playing') return;
+  if (state.screen !== 'playing' || storyPaused) return;
   state.screen = 'paused';
   showScreen('paused');
   clearInput();
@@ -71,14 +102,17 @@ function resumeGame() {
 
 function quitToMenu() {
   state.screen = 'menu';
-  sim = createSim();
+  sim = createSim(state.upgrades);
+  sim.coreEnergy = state.coreEnergy;
   sim.invincible = devInvincible;
+  storyPaused = false;
   showScreen('menu');
   clearInput();
   stopMusic();
 }
 
 let devInvincible = false;
+let pendingBriefing = null;
 const actions = {
   play: startGame,
   pause: pauseGame,
@@ -90,9 +124,19 @@ const actions = {
     state.screen = 'playing';
     showScreen('playing');
     world.snapCamera(sim);
+    storyPaused = false;
+    suppressBriefing = true;
     startMusic();
   },
   ui: () => { initAudio(state.settings); sfx.ui(); },
+  story() { initAudio(state.settings); showIntro(() => {}); },
+  upgradeContinue() {
+    hideUpgrades();
+    const next = pendingBriefing;
+    pendingBriefing = null;
+    if (next) showBriefing(next, () => { storyPaused = false; });
+    else storyPaused = false;
+  },
   settingsChanged() {
     saveSave(state);
     world.setQuality(state.settings.quality);
@@ -106,6 +150,8 @@ const actions = {
     state.screen = 'playing';
     showScreen('playing');
     world.snapCamera(sim);
+    storyPaused = false;
+    suppressBriefing = true;
     startMusic();
   },
   devEnd(kind) {
@@ -126,7 +172,7 @@ const actions = {
   },
   devRepair() {
     sim.player.hull = PLAYER.hull;
-    sim.player.shield = PLAYER.shield;
+    sim.player.shield = sim.stats.shieldMax;
     sfx.objective();
   },
 };
@@ -148,6 +194,14 @@ document.addEventListener('contextmenu', (e) => {
 });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
+function pickUpgrade(id) {
+  if (applyUpgrade(sim, id)) {
+    // 'upgrade' event refreshes the panel; if energy remains, stay open.
+    handleSimEvents();
+    if (sim.coreEnergy <= 0) actions.upgradeContinue();
+  }
+}
+
 function handleSimEvents() {
   const events = sim.events.splice(0, sim.events.length);
   world.handleEvents(events);
@@ -158,7 +212,36 @@ function handleSimEvents() {
       case 'hit': sfx.hit(); break;
       case 'lock': sfx.lock(); break;
       case 'noLock': sfx.noLock(); break;
-      case 'missile': sfx.missile(); vibrate(25); break;
+      case 'ballChargeStart': sfx.ballCharge(); break;
+      case 'ballReady': sfx.ballReady(); vibrate(30); break;
+      case 'ballFire': sfx.ballFire(); vibrate([40, 30, 70]); break;
+      case 'ballDischarge': sfx.ballDischarge(); break;
+      case 'ballWarning': sfx.ballWarning(); vibrate([30, 40, 30]); break;
+      case 'ballImpact': sfx.explosion(true); vibrate([50, 40, 80]); break;
+      case 'droneFire': sfx.drone(); break;
+      case 'enrage': sfx.enrage(); vibrate([70, 40, 70]); break;
+      case 'comms': showComms(commsText(ev)); sfx.comms(); break;
+      case 'coreEnergy':
+        state.coreEnergy = sim.coreEnergy; saveSave(state); break;
+      case 'upgrade':
+        state.upgrades = { ...sim.upgrades };
+        state.coreEnergy = sim.coreEnergy;
+        saveSave(state); sfx.upgrade();
+        showUpgrades(sim, pickUpgrade);
+        break;
+      case 'briefing':
+        if (suppressBriefing) { suppressBriefing = false; break; }
+        if (state.screen === 'playing' && !sim.over) {
+          storyPaused = true;
+          clearInput();
+          if (sim.coreEnergy > 0) {
+            pendingBriefing = ev.mission;
+            showUpgrades(sim, pickUpgrade);
+          } else {
+            showBriefing(ev.mission, () => { storyPaused = false; });
+          }
+        }
+        break;
       case 'explosion': sfx.explosion(ev.big); vibrate(ev.big ? [60, 40, 90] : 35); break;
       case 'playerHit': sfx.playerHit(); vibrate(45); break;
       case 'crash': sfx.crash(); vibrate([50, 30, 50]); break;
@@ -169,7 +252,11 @@ function handleSimEvents() {
         fade = 1; fadeDir = -1;
         world.snapCamera(sim);
         break;
-      case 'victory': case 'defeat': endGame(); break;
+      case 'victory':
+        storyPaused = true;
+        showEnding(() => { storyPaused = false; endGame(); });
+        break;
+      case 'defeat': endGame(); break;
       default: break;
     }
   }
@@ -188,9 +275,11 @@ function frame(now) {
   if (state.screen === 'paused') return; // frozen frame behind the panel
 
   if (state.screen === 'playing') {
-    stepSim(sim, input, dt);
-    input.missile = false; // edge-triggered
-    handleSimEvents();
+    if (!storyPaused) {
+      stepSim(sim, input, dt);
+      input.ball = false; // edge-triggered
+      handleSimEvents();
+    }
     updateHud(sim, world);
     // Auto quality: if the phone struggles, drop pixel ratio once.
     if (state.settings.quality === 'auto' && !qualityDropped) {
@@ -202,7 +291,7 @@ function frame(now) {
       }
     }
   }
-  world.render(sim, dt, input.boost && state.screen === 'playing');
+  world.render(sim, dt);
 
   if (fadeDir !== 0) {
     fade += fadeDir * dt * 1.6;

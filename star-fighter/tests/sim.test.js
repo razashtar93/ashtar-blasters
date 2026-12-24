@@ -3,29 +3,55 @@ import assert from 'node:assert/strict';
 import {
   createSim, stepSim, jumpToPhase, continueFreeFlight, damagePlayer,
   currentMission, objectiveTarget, lockedEnemy, forwardOf,
-} from '../src/sim.js?v=1.1.0';
-import { PLAYER, WORLD, terrainHeight, biomeAt, LOD, lodLevel } from '../src/config.js?v=1.1.0';
+  speedForThrottle, turnRadius, pressBall, releaseBall, droneFormationSlot, damageDrone, applyUpgrade, statsForUpgrades,
+} from '../src/sim.js?v=3.0.0';
+import { PLAYER, WORLD, STORY, UPGRADES, MISSIONS, terrainHeight, biomeAt, LOD, lodLevel }
+  from '../src/config.js?v=3.0.0';
 
-const idle = { steerX: 0, steerY: 0, fire: false, boost: false, brake: false, missile: false };
+const idle = { steerX: 0, steerY: 0, fire: false, ball: false, throttle: null, throttleDelta: 0 };
 function run(sim, input, seconds) {
   const steps = Math.round(seconds / (1 / 60));
   for (let i = 0; i < steps; i++) stepSim(sim, input, 1 / 60);
 }
 
-test('flight: ship moves forward, steering turns, boost speeds up', () => {
+test('flight: GTA plane — always forward, stick up = nose up, right = turn + bank', () => {
   const sim = createSim();
   const start = { ...sim.player };
   run(sim, idle, 1);
   assert.ok(sim.player.z < start.z - 40, 'cruise flight moves toward -Z');
+  // Stick right yaws right (forward gains +X) and banks into the turn.
   const yaw0 = sim.player.yaw;
-  run(sim, { ...idle, steerX: 1 }, 0.5);
-  assert.notEqual(sim.player.yaw, yaw0, 'joystick X yaws the ship');
-  const pitch0 = sim.player.pitch;
-  run(sim, { ...idle, steerY: 1 }, 0.5);
-  assert.ok(sim.player.pitch > pitch0, 'pushing up climbs');
-  run(sim, { ...idle, boost: true }, 2);
-  assert.ok(sim.player.speed > PLAYER.cruiseSpeed + 30, 'boost raises speed');
-  assert.ok(sim.player.speed <= PLAYER.boostSpeed + 1);
+  run(sim, { ...idle, steerX: 1 }, 0.6);
+  assert.ok(sim.player.yaw < yaw0 - 0.4, 'stick right yaws right');
+  assert.ok(forwardOf(sim.player.yaw, 0).x > 0.3, 'nose now points right of -Z');
+  assert.ok(sim.player.roll < -0.5, 'ship banks into the turn (not roll-only)');
+  // Stick up pitches the nose up; down pitches down.
+  const sim2 = createSim();
+  run(sim2, { ...idle, steerY: 1 }, 0.6);
+  assert.ok(sim2.player.pitch > 0.4, 'pushing up climbs');
+  assert.ok(sim2.player.y > 24 + 10, 'ship actually gains altitude');
+  run(sim2, { ...idle, steerY: -1 }, 1.2);
+  assert.ok(sim2.player.pitch < -0.3, 'pushing down dives');
+});
+
+test('throttle: speed never zero, slider + keys, turn radius grows with speed', () => {
+  assert.equal(speedForThrottle(0), PLAYER.minSpeed);
+  assert.ok(speedForThrottle(0) > 0, 'zero throttle still flies');
+  assert.equal(speedForThrottle(1), PLAYER.maxSpeed);
+  const sim = createSim();
+  run(sim, { ...idle, throttle: 0 }, 3);
+  assert.ok(sim.player.speed >= PLAYER.minSpeed - 0.01, 'never stands still');
+  assert.ok(sim.player.speed < PLAYER.minSpeed + 6, 'settles near minimum speed');
+  const z0 = sim.player.z;
+  run(sim, { ...idle, throttle: 0 }, 1);
+  assert.ok(Math.abs(sim.player.z - z0) > 20, 'still moving at zero throttle');
+  run(sim, { ...idle, throttle: 1 }, 3);
+  assert.ok(sim.player.speed > PLAYER.maxSpeed - 8, 'full throttle is fast');
+  const t0 = sim.player.throttle;
+  run(sim, { ...idle, throttle: null, throttleDelta: -1 }, 1);
+  assert.ok(sim.player.throttle < t0 - 0.3, 'throttle keys lower the throttle');
+  assert.ok(turnRadius(120) > turnRadius(40) * 2.5, 'faster = wider turn radius');
+  assert.ok(Math.abs(turnRadius(PLAYER.yawRate * 50) - 50) < 0.001);
 });
 
 test('pitch is clamped so the ship cannot loop forever', () => {
@@ -47,21 +73,150 @@ test('lasers fire, travel and damage a locked drone', () => {
   assert.ok(drone.hp < hp0 || !drone.alive, 'lasers damage the drone');
 });
 
-test('missile needs a lock, then homes and hits hard', () => {
+test('energy ball: press charges, press releases, impact stuns + clears bolts, cooldown gates', () => {
   const sim = createSim();
-  sim.player.x = 0; sim.player.y = 700; sim.player.z = 850; sim.player.yaw = Math.PI; // far away, facing out
-  stepSim(sim, { ...idle, missile: true }, 1 / 60);
-  assert.equal(sim.missiles.length, 0, 'no lock, no missile');
-  assert.ok(sim.events.some((e) => e.type === 'noLock'));
   const drone = sim.enemies[0];
-  sim.player.x = drone.x; sim.player.y = drone.y; sim.player.z = drone.z + 200;
+  sim.player.x = drone.x; sim.player.y = drone.y; sim.player.z = drone.z + 170;
   sim.player.yaw = 0; sim.player.pitch = 0;
-  stepSim(sim, idle, 1 / 60);
-  stepSim(sim, { ...idle, missile: true }, 1 / 60);
-  assert.equal(sim.missiles.length, 1);
-  run(sim, idle, 3);
-  assert.equal(drone.alive, false, 'missile killed the drone');
-  assert.ok(sim.score > 0 && sim.kills >= 1);
+  const far = sim.enemies[3];
+  far.x = sim.player.x + 2000; far.y = sim.player.y; far.z = sim.player.z;
+  const farHp = far.hp;
+  stepSim(sim, { ...idle, ball: true }, 1 / 60); // press 1: start charge
+  assert.equal(sim.player.ballState, 'charging');
+  assert.equal(pressBall(sim), false, 'press during charging ignored');
+  run(sim, idle, PLAYER.ballChargeTime + 0.1);
+  assert.equal(sim.player.ballState, 'charged', 'ball fully charged');
+  assert.ok(sim.events.some((e) => e.type === 'ballReady'));
+  sim.player.x = drone.x; sim.player.y = drone.y; sim.player.z = drone.z + 190; sim.player.yaw = 0; sim.player.pitch = 0;
+  sim.bolts.push({ x: drone.x, y: drone.y, z: drone.z + 30, vx: 0, vy: 0, vz: 0, life: 3, damage: 5 });
+  stepSim(sim, { ...idle, ball: true }, 1 / 60); // press 2: release
+  assert.equal(sim.player.ballState, 'cooldown');
+  assert.equal(sim.balls.length, 1, 'ball projectile flying');
+  assert.equal(pressBall(sim), false, 'cannot charge during cooldown');
+  run(sim, idle, 1.2);
+  assert.ok(sim.events.some((e) => e.type === 'ballImpact'), 'ball burst on impact');
+  assert.ok(!drone.alive || drone.stun > 0 || drone.hp < drone.maxHp, 'impact damages/stuns');
+  assert.equal(far.hp, farHp, 'far Gorgak untouched');
+  run(sim, idle, PLAYER.ballCooldown + 0.3);
+  assert.equal(sim.player.ballState, 'idle', 'cooldown expires');
+});
+
+test('energy ball: charged ball safe-discharges after 5s hold with warning', () => {
+  const sim = createSim();
+  sim.enemies = [];
+  pressBall(sim);
+  run(sim, idle, PLAYER.ballChargeTime + 0.1);
+  assert.equal(sim.player.ballState, 'charged');
+  run(sim, idle, PLAYER.ballHoldTime - PLAYER.ballWarnTime + 0.2);
+  assert.ok(sim.events.some((e) => e.type === 'ballWarning'), 'warning before discharge');
+  assert.equal(sim.player.ballState, 'charged', 'still held during warning');
+  run(sim, idle, PLAYER.ballWarnTime + 0.2);
+  assert.ok(sim.events.some((e) => e.type === 'ballDischarge'), 'safe discharge fired');
+  assert.equal(sim.balls.length, 0, 'no projectile from discharge');
+  assert.equal(sim.player.ballState, 'cooldown');
+  assert.ok(sim.player.ballCd <= PLAYER.ballDischargeCooldown, 'shorter discharge cooldown');
+  run(sim, idle, PLAYER.ballDischargeCooldown + 0.2);
+  assert.equal(sim.player.ballState, 'idle');
+});
+
+test('siphon tower + crescent shield: lasers scratch, energy ball drops shield', () => {
+  const sim = createSim();
+  jumpToPhase(sim, 2);
+  const tower = sim.enemies.find((e) => e.kind === 'tower');
+  assert.ok(tower && tower.shieldUp, 'tower starts shielded');
+  sim.player.x = tower.x; sim.player.y = tower.y; sim.player.z = tower.z + 200;
+  sim.player.yaw = 0; sim.player.pitch = 0;
+  const hp0 = tower.hp;
+  run(sim, { ...idle, fire: true }, 1);
+  assert.ok(hp0 - tower.hp < 12, `shielded tower barely scratched (${hp0 - tower.hp})`);
+  assert.ok(sim.enemies.some((e) => e.kind === 'crescent' && e.shieldUp), 'crescent cruiser guards fields, shielded');
+  sim.player.z = tower.z + 170; sim.player.y = tower.y;
+  pressBall(sim);
+  run(sim, idle, PLAYER.ballChargeTime + 0.1);
+  sim.player.x = tower.x; sim.player.y = tower.y; sim.player.z = tower.z + 170;
+  sim.player.yaw = 0; sim.player.pitch = 0;
+  releaseBall(sim);
+  run(sim, idle, 1.2);
+  assert.equal(tower.shieldUp, false, 'energy ball drops the tower shield');
+  const hp1 = tower.hp;
+  run(sim, { ...idle, fire: true }, 1);
+  assert.ok(hp1 - tower.hp > 25, 'lasers bite once shield is down');
+});
+
+test('explosion event on kill; Arrowhead flock spearhead ahead, scatter + fire in battle', () => {
+  const sim = createSim();
+  const drone = sim.enemies[0];
+  drone.hp = 1;
+  sim.player.x = drone.x; sim.player.y = drone.y; sim.player.z = drone.z + 110;
+  sim.player.yaw = 0; sim.player.pitch = 0;
+  run(sim, { ...idle, fire: true }, 1.2);
+  const boom = sim.events.find((e) => e.type === 'explosion');
+  assert.ok(boom && boom.scale >= 1, 'kill produces a scaled explosion event');
+  // Arrowhead flock: spearhead AHEAD of ship in cruise, fires in battle.
+  const sim2 = createSim();
+  sim2.enemies = [];
+  run(sim2, idle, 2.5);
+  assert.equal(sim2.drones.length, 6);
+  for (const d of sim2.drones) {
+    assert.ok(d.z < sim2.player.z - 15, `drone ${d.id} ahead of ship (z ${d.z.toFixed(0)} vs ${sim2.player.z.toFixed(0)})`);
+    assert.equal(Math.sign(d.x - sim2.player.x) || d.side, d.side, 'drone on its side');
+  }
+  assert.equal(sim2.drones.filter((d) => d.side < 0).length, 3, '3 left');
+  assert.equal(sim2.drones.filter((d) => d.side > 0).length, 3, '3 right');
+  const slot = droneFormationSlot(sim2, sim2.drones[0]);
+  assert.ok(slot.z < sim2.player.z, 'formation slot is ahead');
+  const sim3 = createSim();
+  const d3 = sim3.enemies[0];
+  sim3.player.x = d3.x; sim3.player.y = d3.y; sim3.player.z = d3.z + 260;
+  run(sim3, idle, 3);
+  assert.ok(sim3.drones.some((d) => d.mode === 'battle'), 'drones scatter in battle');
+  assert.ok(sim3.events.some((e) => e.type === 'droneFire'), 'drones fire under-belly cannons');
+  const victim = sim3.drones[0];
+  damageDrone(sim3, victim, 9999);
+  assert.equal(victim.alive, false, 'drones can be lost');
+});
+
+test('upgrades: core energy, triple lasers, ball/shield/engine stats persist in sim', () => {
+  const sim = createSim();
+  assert.equal(sim.stats.laserCount, 2);
+  assert.equal(applyUpgrade(sim, 'lasers'), false, 'no core energy, no upgrade');
+  sim.coreEnergy = 3;
+  assert.equal(applyUpgrade(sim, 'lasers'), true);
+  assert.equal(sim.stats.laserCount, 3, 'triple lasers online');
+  assert.equal(applyUpgrade(sim, 'lasers'), false, 'maxed upgrade refuses');
+  assert.equal(applyUpgrade(sim, 'ball'), true);
+  assert.ok(sim.stats.ballDamage > PLAYER.ballDamage, 'ball damage grows');
+  assert.ok(sim.stats.ballCooldown < PLAYER.ballCooldown, 'ball recharges faster');
+  assert.ok(sim.stats.ballChargeTime < PLAYER.ballChargeTime, 'ball charges faster');
+  assert.equal(applyUpgrade(sim, 'shield'), true);
+  assert.equal(sim.stats.shieldMax, PLAYER.shield + 30);
+  assert.equal(sim.coreEnergy, 0, 'core energy spent');
+  const stats = statsForUpgrades({ engine: 2 });
+  assert.ok(stats.maxSpeed > PLAYER.maxSpeed && stats.yawRate > PLAYER.yawRate);
+  // Triple lasers actually fire three bolts.
+  const sim2 = createSim({ lasers: 1 });
+  sim2.enemies = [];
+  stepSim(sim2, { ...idle, fire: true }, 1 / 60);
+  assert.equal(sim2.lasers.length, 3);
+});
+
+test('story data: intro, briefing per mission, comms, ending with twist', () => {
+  assert.ok(STORY.intro.lines.length >= 4);
+  assert.ok(STORY.intro.lines.join(' ').includes('Rio'));
+  assert.ok(STORY.intro.lines.join(' ').includes('Verdania'));
+  assert.ok(STORY.intro.lines.join(' ').includes('Blue Watch'));
+  assert.ok(STORY.intro.lines.join(' ').includes('Blue Arrow'));
+  assert.ok(STORY.intro.lines.join(' ').toLowerCase().includes('hyperspace'));
+  for (const m of MISSIONS) {
+    assert.ok(STORY.briefings[m.id], `briefing for ${m.id}`);
+    assert.ok(STORY.briefings[m.id].lines.length >= 2);
+    assert.ok(STORY.comms.missionStart[m.id], `start comms for ${m.id}`);
+    assert.ok(STORY.comms.objectiveComplete[m.id], `complete comms for ${m.id}`);
+  }
+  assert.ok(STORY.comms.bossShieldDown && STORY.comms.bossEnrage);
+  const ending = STORY.ending.lines.join(' ');
+  assert.ok(ending.includes('vanguard') && ending.includes('deep space'), 'twist ending');
+  for (const u of UPGRADES) assert.ok(u.id && u.name && u.maxLevel >= 1);
 });
 
 test('shield absorbs first, regenerates after a quiet spell, hull death ends game', () => {
@@ -86,18 +241,25 @@ test('mission chain: drones -> descend gate -> planet -> ascend -> boss -> victo
     sim.player.yaw = 0; sim.player.pitch = 0;
     run(sim, { ...idle, fire: true }, 0.8);
   }
-  assert.equal(currentMission(sim).id, 'descend');
-  // Fly into the descent gate.
-  sim.player.x = WORLD.descentGate.x; sim.player.y = WORLD.descentGate.y;
-  sim.player.z = WORLD.descentGate.z + 30; sim.player.yaw = 0; sim.player.pitch = 0;
-  run(sim, idle, 1);
+  // Usually 'descend' next; occasionally the last kill happens beside the
+  // gate and the player slips through it mid-burst, landing on 'planet'
+  // directly (this flaked ~1 run in 8). Both are valid chain progress.
+  assert.ok(['descend', 'planet'].includes(currentMission(sim).id),
+    `after drones: ${currentMission(sim).id}`);
+  if (currentMission(sim).id === 'descend') {
+    // Fly into the descent gate.
+    sim.player.x = WORLD.descentGate.x; sim.player.y = WORLD.descentGate.y;
+    sim.player.z = WORLD.descentGate.z + 30; sim.player.yaw = 0; sim.player.pitch = 0;
+    run(sim, idle, 1);
+  }
   assert.equal(sim.zone, 'planet');
   assert.equal(currentMission(sim).id, 'planet');
-  assert.ok(sim.enemies.some((e) => e.kind === 'turret'));
+  assert.ok(sim.enemies.some((e) => e.kind === 'mech'));
+  assert.ok(sim.enemies.some((e) => e.kind === 'tower' && e.shieldUp));
   assert.ok(sim.enemies.some((e) => e.kind === 'fighter'));
   for (const e of [...sim.enemies]) e.alive = false;
   // Force the completion check through a real kill path:
-  const turret = sim.enemies[0];
+  const turret = sim.enemies[0]; turret.shieldUp = false;
   turret.alive = true; turret.hp = 1;
   sim.player.x = turret.x; sim.player.y = turret.y + 6; sim.player.z = turret.z + 110;
   sim.player.yaw = 0; sim.player.pitch = 0;
@@ -110,7 +272,7 @@ test('mission chain: drones -> descend gate -> planet -> ascend -> boss -> victo
   assert.equal(currentMission(sim).id, 'boss');
   const boss = sim.enemies.find((e) => e.kind === 'boss');
   assert.ok(boss && boss.alive);
-  boss.hp = 1;
+  boss.hp = 1; boss.shieldUp = false;
   sim.player.x = boss.x; sim.player.y = boss.y; sim.player.z = boss.z + 220;
   sim.player.yaw = 0; sim.player.pitch = 0; // boss ahead toward -Z
   run(sim, { ...idle, fire: true }, 1.5);
@@ -186,7 +348,7 @@ test('terrain has ocean, beaches, forest, desert and snowy peaks', () => {
   }
   assert.ok(min < 0, 'ocean floor below water');
   assert.ok(max > 80, 'mountains rise high');
-  for (const biome of ['ocean-floor', 'beach', 'forest', 'desert', 'snow']) {
+  for (const biome of ['ocean-floor', 'beach', 'forest', 'snow', 'field-gold', 'field-green']) {
     assert.ok(seen.has(biome), `biome present: ${biome}`);
   }
 });

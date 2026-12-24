@@ -1,44 +1,67 @@
-// Starfighter: Guardians of the Planet — content and tuning as data.
+// Starfighter: Guardians of Verdania — content and tuning as data.
 // Player-facing text is English (Raz's choice for this game, 2026-12-24);
 // development material is English too.
-export const VERSION = '1.1.0';
+export const VERSION = '3.0.0';
 
 export const PLAYER = {
   hull: 100,
   shield: 60,
   shieldRegenPerSec: 7,
   shieldRegenDelay: 4,
-  cruiseSpeed: 62,
-  boostSpeed: 118,
-  brakeSpeed: 34,
-  yawRate: 1.55, // rad/s at full stick
-  pitchRate: 1.25,
-  maxPitch: 1.15,
-  laserCooldown: 0.14,
-  laserDamage: 9,
-  laserSpeed: 520,
+  // GTA-plane flight: the ship ALWAYS flies forward. Throttle 0..1 maps to
+  // minSpeed..maxSpeed; there is no stop, no brake, no boost button.
+  minSpeed: 38,
+  maxSpeed: 132,
+  defaultThrottle: 0.45,
+  throttleRate: 0.55, // throttle units per second from keys / slider drag
+  yawRate: 1.35, // rad/s at full stick (turn, not roll-only)
+  pitchRate: 1.15,
+  maxPitch: 1.2,
+  maxBank: 0.95, // visual banking roll into a turn
+  steerSmoothing: 7, // 1/s exponential smoothing of stick input
+  laserCooldown: 0.13,
+  laserDamage: 10,
+  laserSpeed: 560,
   laserLife: 1.15,
-  missileCooldown: 2.6,
-  missileDamage: 46,
-  missileSpeed: 150,
-  missileTurn: 3.4,
-  lockRange: 560,
-  lockCone: 0.5, // radians from nose
+  // Magnetic energy ball: press to charge, press again to release.
+  ballChargeTime: 1.6,   // seconds from press to fully charged
+  ballHoldTime: 5,       // charged ball must fire within this, else safe discharge
+  ballWarnTime: 2,       // warning blink during the last seconds of hold
+  ballCooldown: 6,       // independent cooldown after firing
+  ballDischargeCooldown: 2.5, // shorter cooldown after a safe discharge
+  ballDamage: 90,
+  ballSpeed: 340,
+  ballLife: 3.2,
+  ballRadius: 7,
+  ballBlastRadius: 95,   // AoE burst on impact
+  ballStun: 3.6,
+  shieldDropTime: 7,
+  lockRange: 620,
+  lockCone: 0.55,
 };
 
+// Gorgak cyborg types:
+//  drone/fighter/brute - Mint biomechanical manta ships at three scales
+//  mech    - ground walker guarding the siphon towers
+//  crescent- mid-size Gorgak cruiser (half-scale mothership class), shielded
+//  tower   - siphon tower eating Verdania's core, shielded
+//  boss    - the organic mothership; shield shrugs off lasers, energy ball drops it
 export const ENEMIES = {
-  drone:   { hp: 26,  radius: 7,  speed: 46, fireRange: 340, fireCd: [1.5, 2.6], boltDamage: 5,  score: 150, orbit: 95 },
-  fighter: { hp: 42,  radius: 8,  speed: 74, fireRange: 380, fireCd: [1.2, 2.1], boltDamage: 6,  score: 300, orbit: 120 },
-  turret:  { hp: 55,  radius: 11, speed: 0,  fireRange: 430, fireCd: [1.1, 1.9], boltDamage: 7,  score: 250, orbit: 0 },
-  boss:    { hp: 620, radius: 46, speed: 13, fireRange: 620, fireCd: [0.55, 0.9], boltDamage: 8, score: 3000, orbit: 260 },
+  drone:   { hp: 30,  radius: 8,  speed: 52, fireRange: 340, fireCd: [1.6, 2.7], boltDamage: 5,  score: 150, orbit: 100 },
+  fighter: { hp: 48,  radius: 9,  speed: 86, fireRange: 400, fireCd: [1.2, 2.0], boltDamage: 6,  score: 300, orbit: 130 },
+  brute:   { hp: 150, radius: 16, speed: 34, fireRange: 460, fireCd: [1.8, 2.6], boltDamage: 9,  score: 700, orbit: 190 },
+  mech:    { hp: 90,  radius: 13, speed: 15, fireRange: 480, fireCd: [2.0, 3.0], boltDamage: 10, score: 450, orbit: 0 },
+  tower:   { hp: 260, radius: 24, speed: 0,  fireRange: 520, fireCd: [1.6, 2.4], boltDamage: 8,  score: 1200, orbit: 0 },
+  crescent:{ hp: 420, radius: 34, speed: 26, fireRange: 560, fireCd: [1.1, 1.8], boltDamage: 9,  score: 1800, orbit: 240 },
+  boss:    { hp: 780, radius: 58, speed: 12, fireRange: 680, fireCd: [0.6, 1.0], boltDamage: 8,  score: 3000, orbit: 300 },
 };
 
 export const MISSIONS = [
-  { id: 'drones',  zone: 'space',  title: 'Clear the asteroid belt', detail: 'Destroy the rogue drones hiding in the belt.' },
-  { id: 'descend', zone: 'space',  title: 'Descend to the planet', detail: 'Fly through the descent gate above the planet.' },
-  { id: 'planet',  zone: 'planet', title: 'Silence the ground defenses', detail: 'Destroy the turrets and the enemy fighters guarding them.' },
-  { id: 'ascend',  zone: 'planet', title: 'Return to orbit', detail: 'Climb through the ascent gate back into space.' },
-  { id: 'boss',    zone: 'space',  title: 'Destroy the capital ship', detail: 'The Dreadnought is here. Bring it down, Guardian.' },
+  { id: 'drones',  zone: 'space',  title: 'Silence in Orbit', detail: 'Clear the Gorgak scout ships from the asteroid belt.' },
+  { id: 'descend', zone: 'space',  title: 'Descent into Fire', detail: 'Fly down to Verdania. The Gorgak are already on the surface.' },
+  { id: 'planet',  zone: 'planet', title: 'Heart of the Fields', detail: 'Charge an energy ball to drop the siphon tower shield, then destroy its core.' },
+  { id: 'ascend',  zone: 'planet', title: 'Return to Orbit', detail: 'Climb back to orbit. Something organic is waiting up there.' },
+  { id: 'boss',    zone: 'space',  title: 'The Devourer', detail: 'Energy ball drops its shield — strike the pulsing core.' },
 ];
 
 export const WORLD = {
@@ -113,11 +136,18 @@ export function biomeAt(x, z, h = terrainHeight(x, z)) {
   if (h < 2.4) return { name: 'beach', color: [0.87, 0.76, 0.52] };
   if (h > 104) return { name: 'snow', color: [0.94, 0.96, 1.0] };
   if (h > 70) return { name: 'rock', color: [0.34, 0.32, 0.35] };
-  if (desertBand > 0.55 && moisture < 0.62) {
+  if (desertBand > 0.62 && moisture < 0.5) {
     const dune = 0.92 + 0.14 * Math.sin(x * 0.05 + z * 0.021);
     return { name: 'desert', color: [0.88 * dune, 0.66 * dune, 0.36 * dune] };
   }
-  if (moisture > 0.52) return { name: 'forest', color: [0.07, 0.32, 0.13] };
+  if (moisture > 0.58) return { name: 'forest', color: [0.07, 0.32, 0.13] };
+  // Verdania farmland: patchwork export fields on gentle lowland.
+  if (h < 34) {
+    const cell = hash2(Math.floor(x / 150), Math.floor(z / 150));
+    if (cell < 0.3) return { name: 'field-gold', color: [0.85, 0.68, 0.28] };
+    if (cell < 0.58) return { name: 'field-green', color: [0.32, 0.62, 0.22] };
+    if (cell < 0.78) return { name: 'field-soil', color: [0.42, 0.3, 0.18] };
+  }
   return { name: 'grass', color: [0.20, 0.48, 0.16] };
 }
 
@@ -156,3 +186,107 @@ export function lodLevel(distance, near, far) {
   if (distance <= far) return 1;
   return 2;
 }
+
+// ---------------------------------------------------------------- story ---
+// Story delivered in parts: intro (patrol -> distress call -> hyperspace
+// jump) -> briefing before each chapter -> radio comms -> ending (the deep
+// -space report signal; Rio never learns it was only a vanguard until then).
+// All skippable, semi-transparent, never a center banner over gameplay.
+export const STORY = {
+  title: 'Starfighter: Guardians of Verdania',
+  intro: {
+    heading: 'VERDANIA',
+    lines: [
+      'Humanity spread across the galaxy long ago, and its forces wear their purpose in color: the Blue Watch guards the colonies, Green is the galactic military, White researches, Yellow negotiates. Red… nobody talks about Red.',
+      'Captain Rio of the Blue Watch patrols a dozen colonies in the Blue Arrow, a warship with a dormant hyperspace engine and six unmanned Arrowhead drones flying spearhead ahead of her.',
+      'Verdania is a farming and fishing world — warm families, greenhouses inside forests, golden export fields, boats on bright lakes. Technology and nature, side by side.',
+      'Then the distress call came: "Blue Watch, this is Verdania — something is eating our planet from inside—"',
+      'Rio charged the hyperspace engine. The trapezoid at the Arrow\'s stern began to glow.',
+      'Jump.',
+    ],
+  },
+  briefings: {
+    drones: {
+      chapter: 'Chapter 1 — Silence in Orbit',
+      lines: [
+        'You came out of hyperspace into an asteroid belt full of Gorgak scout ships — cyborg things, half organism, half machine, hungry for resources.',
+        'Your Arrowheads fly ahead of you and take the first fire. Clear the belt, Rio, and find out what is happening on Verdania.',
+      ],
+    },
+    descend: {
+      chapter: 'Chapter 2 — Descent into Fire',
+      lines: [
+        'The belt is clear, but the distress call was right: Gorgak siphon towers are already standing in Verdania\'s fields, drinking the planet\'s core.',
+        'No hyperspace for this — it is a normal flight down through the atmosphere. Low over the ocean, the lakes and the golden fields. Protect the families evacuating below.',
+      ],
+    },
+    planet: {
+      chapter: 'Chapter 3 — Heart of the Fields',
+      lines: [
+        'The main siphon tower is shielded. Your intake lasers cannot penetrate it.',
+        'Use the magnetic energy ball: press once to charge — a wave runs from the core to both engines and the ball forms ahead of the ship — press again to release it. It cannot be held: after five seconds it safe-discharges. Drop the shield, then strike the core. A Gorgak crescent cruiser guards the fields.',
+      ],
+    },
+    ascend: {
+      chapter: 'Chapter 4 — Return to Orbit',
+      lines: [
+        'The tower is down and the convoy is safe. But look up, Rio — something enormous and organic just eclipsed the sun.',
+        'Climb back to orbit. Whatever brought the Gorgak here is waiting for you.',
+      ],
+    },
+    boss: {
+      chapter: 'Final Chapter — The Devourer',
+      lines: [
+        'That is their mothership: a living leviathan with a burning orange core. Its shield absorbs laser fire, and its turrets will tear you apart.',
+        'Charge the energy ball, drop the shield, lasers into the core. Repeat until it breaks. Verdania is watching, Captain.',
+      ],
+    },
+  },
+  comms: {
+    missionStart: {
+      drones: 'BLUE WATCH: Gorgak scouts in the belt. Weapons free, Rio.',
+      descend: 'VERDANIA: Blue Arrow, we see you! They are already down here!',
+      planet: 'FARM CONVOY: Guardian, keep those walkers off our families!',
+      ascend: 'BLUE WATCH: Convoy safe. Climb, Rio — something organic is in orbit.',
+      boss: 'BLUE WATCH: There it is. Energy ball first, then the core.',
+    },
+    objectiveComplete: {
+      drones: 'DISTRESS SIGNAL: "—anyone… they are eating the fields—"',
+      descend: 'VERDANIA: You made it down. The towers are over the farmland.',
+      planet: 'FARM CONVOY: We are clear! Thank you, Blue Watch!',
+      ascend: 'ARROWHEADS: Shield signature enormous. Formation tight, Captain.',
+      boss: 'BLUE WATCH: Core breached! Get clear of the blast, Rio!',
+    },
+    bossShieldDown: 'ARROWHEADS: Shield down! Core exposed — hit it now!',
+    bossShieldUp: 'BLUE WATCH: Its shield is back. Charge another ball.',
+    bossEnrage: 'BLUE WATCH: The Devourer is enraged — turret fire doubling!',
+    ballFirst: 'ARROWHEADS: Magnetic ball away. Their nervous systems just lit up.',
+    ballWarning: 'BLUE ARROW: Energy ball critical — fire or it safe-discharges!',
+    lowHull: 'ARROWHEADS: Hull critical, Rio! Break off and let the shield recharge!',
+    droneLost: 'ARROWHEADS: One of us is down. The rest hold formation.',
+  },
+  ending: {
+    heading: 'VERDANIA LIVES',
+    lines: [
+      'The Devourer\'s core went supernova in silence, and the Gorgak scattered like sparks from a fire.',
+      'Below, over golden fields and bright lakes, farming families pointed at the sky and cheered for a blue ship and her six little arrows.',
+      'Captain Rio turned the Blue Arrow for home, already thinking about the next colony on the patrol route.',
+      'Then, in the wreckage, the scopes caught one last signal — not a distress call. A report, transmitting into deep space.',
+      'Someone out there now knows about Verdania. About the Blue Watch. About Rio.',
+      'It was only a vanguard.',
+      '— TO BE CONTINUED IN PART 2 —',
+    ],
+  },
+};
+
+// Core Energy upgrades between chapters. Levels persist (storage.js).
+export const UPGRADES = [
+  { id: 'lasers', name: 'Triple Lasers', icon: '✦',
+    detail: 'A third laser joins the intake cannons.', maxLevel: 1, cost: 1 },
+  { id: 'ball', name: 'Ball Overcharge', icon: '◉',
+    detail: 'Bigger energy ball, faster charge and cooldown.', maxLevel: 2, cost: 1 },
+  { id: 'shield', name: 'Aegis Shield', icon: '⬢',
+    detail: '+30 shield capacity and faster recharge.', maxLevel: 2, cost: 1 },
+  { id: 'engine', name: 'Ion Engine', icon: '➤',
+    detail: 'Higher top speed, tighter turns, tougher Arrowheads.', maxLevel: 2, cost: 1 },
+];
